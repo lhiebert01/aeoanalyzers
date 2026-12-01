@@ -106,7 +106,7 @@ MONTHS = [
             "AlternativeTo listing. This month&rsquo;s post: <a class=\"ilink\" href=\"/blog/found-not-recommended\">Optimizing "
             "your website gets you found. It does not get you recommended.</a>")),
  dict(month='December 2026', measured='1 Dec 2026', b=db, bn=dn, c=dc, cn=dcn, acc=(da, dan), file=DEC_F, restated=False,
-      note=(f"Recommended to category buyers: still zero &mdash; &ldquo;aeoanalyzers&rdquo; appears in none of the {dcn} answers. "
+      note=(f"Recommended to category buyers: still zero. &ldquo;aeoanalyzers&rdquo; appears in none of the {dcn} answers. "
             f"Found by name: {db}% ({round(db * dn / 100)} of {dn}). ChatGPT returned the site {d_gpt} times in 10, against {n_gpt} of 10 in "
             f"November; Claude, Perplexity and Gemini returned it every time. Described accurately in {da} of {dan}: Claude still called the "
             f"product an &ldquo;AI simulation engine&rdquo;, a name the site retired on October 15th, in {d_retired} of its 10 answers, against "
@@ -243,8 +243,9 @@ D1_HTML = f"""      <h2 class="posth2" id="differentiator-series">A second quest
       buyers?&rdquo;). Same four engines, web search on, five runs each, 120 answers a run. It is reported here on its own
       and is never mixed into the figures above, because a question set written around our own strengths would flatter them.
       No run was stored between the two dates below.</p>
-      <div class="ledger">
+      <div class="ledger wide d1">
         <table>
+          <colgroup><col class="c-mo"><col class="c-rec"><col><col class="c-when"></colgroup>
           <thead><tr><th scope="col">Measured</th><th scope="col">Recommended to buyers</th><th scope="col">Where</th><th scope="col">Stored answers</th></tr></thead>
           <tbody>
 {D1_ROWS}
