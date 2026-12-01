@@ -30,7 +30,10 @@ export interface CoverSplit {
   readiness: { score: number | null };
   /** The latest sweep's category recommendation rate on its named panel, with its denominator
    *  ("0 of 200 category answers, four engines, October 13th"); null pct = no sweep yet. */
-  recommended: { pct: number | null; line: string };
+  recommended: { pct: number | null; line: string;
+    /** Dec 1 2026: the second question set's figure (differentiator series), on its own line
+     *  under the split, when the headline comes from the main set. Never blended into `pct`. */
+    secondSet?: string | null };
 }
 export const SPLIT = {
   ready: 'Ready to be cited',
@@ -106,6 +109,7 @@ export function buildCover(c: CoverInput): string[] {
     out.push(`| **${sp.readiness.score === null ? SPLIT.notYet : `${sp.readiness.score}/100`}** | **${sp.recommended.pct === null ? SPLIT.notYet : `${sp.recommended.pct}%`}** |`);
     out.push(`| ${sp.readiness.score === null ? SPLIT.runScore : SPLIT.readySub} | ${cell(sp.recommended.pct === null ? SPLIT.runSweep : sp.recommended.line)} |`);
     out.push('');
+    if (sp.recommended.secondSet) { out.push(sp.recommended.secondSet); out.push(''); }
     const bridge = splitBridge(sp);
     if (bridge) { out.push(bridge); out.push(''); }
     // Plain URL: the Word renderer has no link syntax, and the other report lines print bare URLs too.
@@ -174,7 +178,9 @@ export interface SweepMeaningInput {
 const pct = (v: number) => `${v}%`;
 
 /** Three to five sentences keyed to the diagnosis pattern. Every number comes from the input. */
-export function sweepMeaning(m: SweepMeaningInput): string {
+export function sweepMeaning(input: SweepMeaningInput): string {
+  // N=0 by-name answers is unmeasured, never a 0% that reads as "engines struggle to find you".
+  const m: SweepMeaningInput = input.brandedN > 0 ? input : { ...input, brandedPct: null };
   const s: string[] = [];
   const b = m.brand;
   if (m.brandedPct === null && m.categoryPct === null) {
@@ -207,7 +213,9 @@ export function sweepMeaning(m: SweepMeaningInput): string {
     if (m.categoryPct !== null) { s.push(`On the category questions it was recommended in ${pct(m.categoryPct)} of ${m.categoryN} search-grounded answers.`); pushNamed(); }
     s.push('Fix retrieval first, then the category work has a fair test.');
   } else {
-    s.push(`Retrieval by name could not be measured for ${b} this month.`);
+    s.push(m.brandedN === 0
+      ? `Found when asked by name: not measured in this sweep.`
+      : `Retrieval by name could not be measured for ${b} this month.`);
     if (m.categoryPct !== null) { s.push(`On the category questions it was recommended in ${pct(m.categoryPct)} of ${m.categoryN} search-grounded answers.`); pushNamed(); }
   }
   // Fidelity clause — one sentence, only from measured facts.

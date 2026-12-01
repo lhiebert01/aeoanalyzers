@@ -27,6 +27,7 @@ Digital marketing teams, CMOs, SEO/AEO agencies, SaaS founders, publishers, and 
 - Pricing: https://aeoanalyzers.com/pricing
 - Free AEO Checker (the free AEO Score: crawler access, index coverage, structured data and answerable content for a page; a free account): https://aeoanalyzers.com/aeo-checker
 - Ledger — Our own numbers, every month (found by name, described accurately, recommended to buyers, with the stored answers): https://aeoanalyzers.com/evidence
+- Blog — Found by name more often in December. Recommended to buyers: still zero. (December 2026 ledger, measured December 1, 2026: found by name 90% of 40 answers, up from 78% of 40 in November; recommended in 0 of 200 category answers, and 0 of 1,000 August to December): https://aeoanalyzers.com/blog/december-2026-ledger
 - Blog — Optimizing your website gets you found. It does not get you recommended. (November 2026 ledger: found by name 55% to 78% over four months; recommended in 0 of 800 category answers): https://aeoanalyzers.com/blog/found-not-recommended
 - How to monitor whether your brand appears in ChatGPT and Claude responses (the method, step by step): https://aeoanalyzers.com/monitor-brand-in-chatgpt-and-claude
 - How to track and analyze brand mentions across AI answer engines: https://aeoanalyzers.com/track-brand-mentions-across-ai-answer-engines

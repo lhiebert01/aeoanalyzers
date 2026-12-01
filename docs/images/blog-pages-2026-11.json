@@ -209,6 +209,20 @@
    ]
   },
   {
+   "path": "/blog/december-2026-ledger",
+   "slug": "december-2026-ledger",
+   "section": "The Honest-Zero ledger",
+   "hero": "two stat panels from our own December 1st, 2026 measurement (built in code)",
+   "figures": [
+    {
+     "kind": "code",
+     "id": "ledger-chart",
+     "spec": "same ledger chart (August to December 2026)",
+     "under": "Found by name, engine by engine"
+    }
+   ]
+  },
+  {
    "path": "/blog/found-not-recommended",
    "slug": "found-not-recommended",
    "section": "The Honest-Zero ledger",

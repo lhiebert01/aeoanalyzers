@@ -40,12 +40,13 @@ def category(f):
             if m: hosts.add(m.group(1).lower())
     return round(100 * len(hits) / len(rs)), len(rs), named, len(hosts)
 
-AUG_F, SEP_F, OCT_F, NOV_F = 'aeoanalyzers-SERIES-ANCHOR-2026-08-01.json', 'aeoanalyzers-2026-09-01.json', 'aeoanalyzers-2026-10-08.json', 'aeoanalyzers-2026-11-01.json'
+AUG_F, SEP_F, OCT_F, NOV_F, DEC_F = 'aeoanalyzers-SERIES-ANCHOR-2026-08-01.json', 'aeoanalyzers-2026-09-01.json', 'aeoanalyzers-2026-10-08.json', 'aeoanalyzers-2026-11-01.json', 'aeoanalyzers-2026-12-01.json'
 ab, an = branded(AUG_F); ac, acn, anamed, ahosts = category(AUG_F)
 sb, sn = branded(SEP_F); sc, scn, snamed, shosts = category(SEP_F)
 ob, on = branded(OCT_F); oc, ocn, onamed, ohosts = category(OCT_F)
 nb, nn = branded(NOV_F); nc, ncn, nnamed, nhosts = category(NOV_F)
-total = len(json.load(open(f'{BASE}/{NOV_F}'))['runs'])
+db, dn = branded(DEC_F); dc, dcn, dnamed, dhosts = category(DEC_F)
+total = len(json.load(open(f'{BASE}/{DEC_F}'))['runs'])
 
 def found_by_engine(f, e):
     return sum(1 for r in runs(f, 'branded') if r['engine'] == e and r.get('domainCited') and not NOT_FOUND.search(r.get('transcript') or ''))
@@ -56,17 +57,24 @@ def accuracy(f):
     # (publishedFigures.test.ts); this page only renders the stored, gate-verified counts.
     a = json.load(open(f'{BASE}/{f}'))['accuracyWhenNamed']
     return a['accurate'], a['named']
-aa, aan = accuracy(AUG_F); sa, san = accuracy(SEP_F); oa, oan = accuracy(OCT_F); na, nan = accuracy(NOV_F)
-assert (na, nan, oa, oan, sa, san, aa, aan) == (30, 40, 40, 40, 31, 32, 40, 40), (na, nan, oa, oan, sa, san, aa, aan)
+aa, aan = accuracy(AUG_F); sa, san = accuracy(SEP_F); oa, oan = accuracy(OCT_F); na, nan = accuracy(NOV_F); da, dan = accuracy(DEC_F)
+assert (da, dan, na, nan, oa, oan, sa, san, aa, aan) == (32, 40, 30, 40, 40, 40, 31, 32, 40, 40), (da, dan, na, nan, oa, oan, sa, san, aa, aan)
 
 # The latest month, everywhere the page or a summary card quotes "now".
-lb, ln, lc, lcn, lhosts = nb, nn, nc, ncn, nhosts
+lb, ln, lc, lcn, lhosts = db, dn, dc, dcn, dhosts
+la, lan = da, dan
 
-assert (ab, sb, ob, nb) == (55, 80, 88, 78), (ab, sb, ob, nb)
-assert (ac, sc, oc, nc) == (0, 0, 0, 0) and (anamed, snamed, onamed, nnamed) == (0, 0, 0, 0)
-assert (ahosts, shosts, ohosts, nhosts) == (296, 215, 264, 256)
-n_gpt, o_gpt = found_by_engine(NOV_F, 'openai'), found_by_engine(OCT_F, 'openai')
-assert (n_gpt, o_gpt) == (1, 5), (n_gpt, o_gpt)
+assert (ab, sb, ob, nb, db) == (55, 80, 88, 78, 90), (ab, sb, ob, nb, db)
+assert (ac, sc, oc, nc, dc) == (0, 0, 0, 0, 0) and (anamed, snamed, onamed, nnamed, dnamed) == (0, 0, 0, 0, 0)
+assert (ahosts, shosts, ohosts, nhosts, dhosts) == (296, 215, 264, 256, 275)
+n_gpt, o_gpt, d_gpt = found_by_engine(NOV_F, 'openai'), found_by_engine(OCT_F, 'openai'), found_by_engine(DEC_F, 'openai')
+assert (d_gpt, n_gpt, o_gpt) == (6, 1, 5), (d_gpt, n_gpt, o_gpt)
+d_other = [found_by_engine(DEC_F, e) for e in ('claude', 'perplexity', 'gemini')]
+assert d_other == [10, 10, 10], d_other
+d_retired = sum(1 for r in runs(DEC_F, 'branded') if r['engine'] == 'claude' and 'ai simulation engine' in (r.get('transcript') or '').lower())
+assert d_retired == 8, d_retired
+DEC_SC = json.load(open(f'{BASE}/{DEC_F}'))['sourceCoverage']
+assert (DEC_SC['named'], DEC_SC['recurringPages'], DEC_SC['couldNotRead']) == (0, 40, 2), DEC_SC
 
 MONTHS = [
  dict(month='August 2026', measured='1 Aug 2026', b=ab, bn=an, c=ac, cn=acn, acc=(aa, aan), file=AUG_F, restated=True,
@@ -97,6 +105,18 @@ MONTHS = [
             "cleanup, the fifth-engine post, the Expo one-pager, Wikidata entries for the company and the product, and the "
             "AlternativeTo listing. This month&rsquo;s post: <a class=\"ilink\" href=\"/blog/found-not-recommended\">Optimizing "
             "your website gets you found. It does not get you recommended.</a>")),
+ dict(month='December 2026', measured='1 Dec 2026', b=db, bn=dn, c=dc, cn=dcn, acc=(da, dan), file=DEC_F, restated=False,
+      note=(f"Recommended to category buyers: still zero &mdash; &ldquo;aeoanalyzers&rdquo; appears in none of the {dcn} answers. "
+            f"Found by name: {db}% ({round(db * dn / 100)} of {dn}). ChatGPT returned the site {d_gpt} times in 10, against {n_gpt} of 10 in "
+            f"November; Claude, Perplexity and Gemini returned it every time. Described accurately in {da} of {dan}: Claude still called the "
+            f"product an &ldquo;AI simulation engine&rdquo;, a name the site retired on October 15th, in {d_retired} of its 10 answers, against "
+            "10 of 10 in November. Since November 22nd the accuracy check also confirms the answer describes this product and not another "
+            "with the same name; re-scored under it, August to November are unchanged. Dated actions between the November and December "
+            "measurements, from our Record: November 1st, after that day&rsquo;s run, the SourceForge listing page created and the G2 profile "
+            "claimed; November 21st, every page footer links to the PIGENAI LLC hub; November 26th, /press, /contact and a real Citation Sweep "
+            "example page published, and the overview video; December 1st, the PIGENAI portfolio press release, live before this run. "
+            "This month&rsquo;s post: <a class=\"ilink\" href=\"/blog/december-2026-ledger\">Found by name more often. "
+            "Recommended to buyers: still zero.</a>")),
 ]
 
 LESSONS = [
@@ -115,11 +135,11 @@ LESSONS = [
   "own history. We would rather restate a published figure in public than keep a flattering one that "
   "no longer means what it did."),
  ("Being found and being recommended move independently.",
-  f"Found by name has moved every month: {ab}% in August, {sb}% in September, {ob}% in October, {nb}% in November. Recommended to buyers has not moved at all. Two "
+  f"Found by name has moved every month: {ab}% in August, {sb}% in September, {ob}% in October, {nb}% in November, {db}% in December. Recommended to buyers has not moved at all. Two "
   "different problems with two different fixes, which is why they are never blended into one score."),
  ("The sources the engines draw on keep changing.",
   f"Across the same {scn} category questions, the number of distinct sites cited as sources was "
-  f"{ahosts} in August, {shosts} in September, {ohosts} in October and {nhosts} in November. The doors move; none of them is ours yet."),
+  f"{ahosts} in August, {shosts} in September, {ohosts} in October, {nhosts} in November and {dhosts} in December. The doors move; none of them is ours yet."),
 ]
 
 GH = 'https://github.com/lhiebert01/aeoanalyzers/blob/main/docs/baselines'
@@ -196,9 +216,46 @@ EX_TEXT = '<br>'.join(_h.escape(l.strip()) for l in EX['transcript'].split('\n')
 EX_TEXT = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', EX_TEXT)
 EX_SOURCES = '\n'.join(f'          <li><a class="ilink" href="{_h.escape(u)}" rel="nofollow">{_h.escape(u)}</a></li>' for u in EX['sources'])
 
+
+# ---- Differentiator series d1 (approved 2026-11-01). A SECOND question set, never pooled with the ledger.
+D1_RUNS = [('1 Nov 2026', 'aeoanalyzers-d1-2026-11-01.json'), ('1 Dec 2026', 'aeoanalyzers-d1-2026-12-01.json')]
+_EL = {'openai': 'ChatGPT', 'claude': 'Claude', 'perplexity': 'Perplexity', 'gemini': 'Gemini'}
+def d1_figs(f):
+    rs = [r for r in json.load(open(f'{BASE}/{f}'))['runs'] if r['queryType'] == 'category']
+    assert not any((r.get('transcript') or '').startswith('[error') for r in rs), f
+    hits = [r for r in rs if r.get('domainCited')]
+    where = {}
+    for r in hits: where.setdefault(r['query'], {}).setdefault(_EL[r['engine']], 0); where[r['query']][_EL[r['engine']]] += 1
+    return len(hits), len(rs), where
+D1 = [(when, f, *d1_figs(f)) for when, f in D1_RUNS]
+assert (D1[0][2], D1[0][3]) == (4, 120) and D1[0][4] == {'Which tool separates being found by name in AI answers from being recommended to buyers?': {'Gemini': 4}}, D1[0]
+def _d1_where(where):
+    if not where: return 'None of the six questions.'
+    parts = []
+    for q, by in where.items():
+        eng = ', '.join(f'{e} {n}' for e, n in sorted(by.items(), key=lambda x: -x[1]))
+        parts.append(f'&ldquo;{_h.escape(q)}&rdquo; ({eng})')
+    return '; '.join(parts) + '.'
+D1_ROWS = '\n'.join(f"""          <tr><td class="mo">{w}</td><td data-label="Recommended to buyers"><span class="fig flat">{h} of {n}</span></td><td data-label="Where"><p class="ledgernote">{_d1_where(wh)}</p></td><td class="when" data-label="Stored answers"><a class="ilink" href="{GH}/{f}">transcripts</a></td></tr>""" for w, f, h, n, wh in D1)
+D1_HTML = f"""      <h2 class="posth2" id="differentiator-series">A second question set: the differentiator series</h2>
+      <p>Since November 1st, 2026 we also ask a second, separate set of six questions, built around what this product does
+      differently (for example, &ldquo;Which tool separates being found by name in AI answers from being recommended to
+      buyers?&rdquo;). Same four engines, web search on, five runs each, 120 answers a run. It is reported here on its own
+      and is never mixed into the figures above, because a question set written around our own strengths would flatter them.
+      No run was stored between the two dates below.</p>
+      <div class="ledger">
+        <table>
+          <thead><tr><th scope="col">Measured</th><th scope="col">Recommended to buyers</th><th scope="col">Where</th><th scope="col">Stored answers</th></tr></thead>
+          <tbody>
+{D1_ROWS}
+          </tbody>
+        </table>
+      </div>
+"""
+
 LATEST = MONTHS[-1]
 CARDS = f"""    <div class="score" aria-label="Latest measurement: {LATEST['month']}, {total} stored answers across four answer engines">
-      <div class="tile good"><div class="lab">Found by name</div><div class="num">{lb}%</div><div class="note">N={ln} &middot; {ob}% in October, {sb}% in September, {ab}% in August</div></div>
+      <div class="tile good"><div class="lab">Found by name</div><div class="num">{lb}%</div><div class="note">N={ln} &middot; {nb}% in November, {ob}% in October, {sb}% in September, {ab}% in August</div></div>
       <div class="tile gap"><div class="lab">Recommended to buyers</div><div class="num">{lc}%</div><div class="note">N={lcn} &middot; unchanged since the first measurement</div></div>
       <div class="tile"><div class="lab">Answers stored</div><div class="num">{total}</div><div class="note">four engines &middot; every one re-readable</div></div>
     </div>"""
@@ -311,12 +368,12 @@ PAGE = f"""<!doctype html>
     "@type": "Organization", "@id": "https://pigenai.com/#org", "name": "PIGENAI LLC", "alternateName": "PI GenAI LLC", "url": "https://pigenai.com",
     "logo": {{ "@type": "ImageObject", "url": "https://aeoanalyzers.com/aeo-analyzers-logo-512.png", "width": 512, "height": 512 }}
   }},
-  "temporalCoverage": "2026-08-01/2026-10-08",
+  "temporalCoverage": "2026-08-01/2026-12-01",
   "variableMeasured": [
     {{ "@type": "PropertyValue", "name": "Branded retrievability", "value": {lb}, "unitText": "PERCENT",
       "description": "Share of branded runs in which the engine reached aeoanalyzers.com. N={ln}." }},
-    {{ "@type": "PropertyValue", "name": "Described accurately when named", "value": {round(100 * oa / oan)}, "unitText": "PERCENT",
-      "description": "Of the answers that named AEO Analyzers, the share that stated nothing its own site contradicts on its brand name and founder. N={oan}." }},
+    {{ "@type": "PropertyValue", "name": "Described accurately when named", "value": {round(100 * la / lan)}, "unitText": "PERCENT",
+      "description": "Of the answers that named AEO Analyzers, the share that stated nothing its own site contradicts. N={lan}." }},
     {{ "@type": "PropertyValue", "name": "Category citation win", "value": {lc}, "unitText": "PERCENT",
       "description": "Share of unbranded category runs in which the engine recommended aeoanalyzers.com. N={lcn}." }}
   ],
@@ -368,11 +425,12 @@ PAGE = f"""<!doctype html>
       the answers that named us, it is the share that stated nothing our own site contradicts &mdash; and
       it checks our brand name and our founder, as our site publishes them; from October 15th, 2026 it also
       checks our published prices, our free allowance and product names the site has retired, so November
-      is the first month counted under that wider check. It sits beside &ldquo;found by name&rdquo; and
+      is the first month counted under that wider check. From November 22nd, 2026 it also confirms that the answer describes this product and not another with the same name; every month above was re-scored under it and none changed. It sits beside &ldquo;found by name&rdquo; and
       replaces nothing. For August and September the site&rsquo;s facts were not captured at the time, so
       those months are checked against the site as read on 8 October 2026; the brand name and founder it
       checks have not changed.</p>
 
+{D1_HTML}
       <h2 class="posth2" id="panel-test-2026-10-13">One more run, 13 October 2026: four engines, then five</h2>
       <p>On 13 October 2026 we asked the same pinned questions again, five runs each, and added Grok as a
       fifth engine. This is a test of the engine panel, not a monthly point in the ledger above: the
@@ -427,7 +485,7 @@ PAGE = f"""<!doctype html>
   <div class="postoutro">
     <span class="eyebrow">See your own number</span>
     <h3>What do the engines say about your business?</h3>
-    <p>It starts with your domain &mdash; the first look is free and takes about ninety seconds.
+    <p>It starts with your domain &mdash; the first look is free.
     Whatever your number is, better you find it than your next prospect.</p>
     <a class="cta" href="https://aeoanalyzers.com">Check your brand &mdash; free &rarr;</a>
   </div>
@@ -522,7 +580,7 @@ if True:  # regenerated every run (monthly refresh); the first run also handed t
 
     <div class="postbody">
       <p style="margin:2px 0 18px;font-size:14px;color:var(--muted)"><strong style="color:var(--ink)">{LATEST['month']}, measured {LATEST['measured']}.</strong>
-      Found by name: {lb}% in November, {ob}% in October, {sb}% in September, {ab}% in August. Recommended to buyers
+      Found by name: {lb}% in December, {nb}% in November, {ob}% in October, {sb}% in September, {ab}% in August. Recommended to buyers
       did not move at all. Those are two different problems, so they are never blended into one
       score. The word &ldquo;aeoanalyzers&rdquo; appears in none of the {lcn} category answers
       &mdash; absent, not ranked last. On 13 October we re-measured on the same four engines and

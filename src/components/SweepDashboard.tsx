@@ -14,7 +14,7 @@ import { SCORE_VS_SWEEP } from '../content/scoreVsSweep';
 import { ScoreVsSweepCard, CrossLink, AgendaBlock } from './ScoreVsSweepCard';
 import { avgPawc } from '../lib/pawc';
 import { auditFactDensity, type FactDensityAudit } from '../lib/factDensity';
-import { sweepScorecard, confidenceLevel, confidenceLabel, aggregateSweep, scoreRun } from '../lib/citationSweep';
+import { sweepScorecard, confidenceLevel, confidenceLabel, aggregateSweep, scoreRun, brandedPctOrNull, NOT_MEASURED_THIS_SWEEP } from '../lib/citationSweep';
 import type { SweepSummary, SweepRunResult, SweepScorecard, Engine, QueryType, Competitor } from '../lib/citationSweep';
 import { extractTruthRecord, withSiteRecord, withIdentity, type TruthRecord } from '../lib/truthRecord';
 import { summarizeFidelity, classifyRunFidelity, type FidelitySummary } from '../lib/fidelity';
@@ -1169,7 +1169,7 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
                     {series.map((p) => (
                       <tr key={p.id} className={`border-b border-zinc-100 ${p.id === savedSweepId ? 'bg-emerald-50/60' : ''}`}>
                         <td className="py-1.5 pr-3 tabular-nums">{p.date}</td>
-                        <td className="py-1.5 pr-3 font-bold tabular-nums">{p.branded === null ? '—' : `${p.branded}%`}</td>
+                        <td className="py-1.5 pr-3 font-bold tabular-nums">{p.branded === null ? NOT_MEASURED_THIS_SWEEP : `${p.branded}%`}</td>
                         <td className="py-1.5 pr-3 font-bold tabular-nums">{p.category === null ? '—' : `${p.category}%`}</td>
                         <td className={`py-1.5 pr-3 tabular-nums ${p.deltaCategory === null ? 'text-zinc-400' : p.deltaCategory > 0 ? 'text-emerald-700' : p.deltaCategory < 0 ? 'text-red-700' : ''}`}>{p.deltaCategory === null ? '—' : `${p.deltaCategory > 0 ? '+' : ''}${p.deltaCategory} pts`}</td>
                         <td className="py-1.5">{p.id === savedSweepId ? <span className="text-zinc-500">this sweep</span> : <a className="text-indigo-700 underline" href={`/sweeps?saved=${p.id}`}>open</a>}</td>
@@ -1194,13 +1194,15 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
               </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-zinc-100 bg-white">
                 {[
-                  { label: 'Found when asked by name', hint: 'Branded retrievability', value: scorecard.brandedRetrievabilityPct, n: scorecard.brandedRuns, note: denominator?.branded, accuracy },
+                  { label: 'Found when asked by name', hint: 'Branded retrievability', value: brandedPctOrNull(scorecard), n: scorecard.brandedRuns, note: denominator?.branded, accuracy, nullText: NOT_MEASURED_THIS_SWEEP },
                   { label: 'Recommended to new buyers', hint: 'Category win — the metric that drives sales', value: scorecard.categoryRecommendationWinPct, note: denominator?.category, n: scorecard.categoryRuns, hero: true },
                   { label: ALIAS.owned.plain, hint: ALIAS.owned.precise, value: scorecard.ownedCitationRatePct, n: scorecard.ownedCitationN },
                   { label: ALIAS.share.plain, hint: `${ALIAS.share.precise} — you vs. competitors`, value: scorecard.competitiveSharePct, n: scorecard.competitiveShareN, countLabel: 'recommendations counted' },
                 ].map((s) => (
                   <div key={s.label} className={`p-4 sm:p-5 ${s.hero ? 'bg-emerald-50/60' : ''}`}>
-                    <div className={`text-3xl font-black ${tone(s.value)}`}>{s.value === null ? '—' : `${s.value}%`}</div>
+                    {s.value === null && (s as { nullText?: string }).nullText
+                      ? <div className="text-base font-bold text-zinc-800 leading-tight">{(s as { nullText?: string }).nullText}</div>
+                      : <div className={`text-3xl font-black ${tone(s.value)}`}>{s.value === null ? '—' : `${s.value}%`}</div>}
                     <div className="text-sm font-bold text-zinc-800 mt-1 leading-tight">{s.label}</div>
                     <div className="text-[11px] text-zinc-400 mt-0.5 leading-tight">{s.hint}</div>
                     {s.value !== null && s.n > 0 && ((s as { countLabel?: string }).countLabel ? (
@@ -1426,7 +1428,9 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
                 ) : (
                   <>
                     <div className="mt-3 text-sm text-zinc-700 font-semibold">{ALIAS.retrievability.plain}</div><div className="text-[11px] text-zinc-400">{ALIAS.retrievability.precise}</div>
-                    <div className="text-2xl font-black">{e.brandedCited}/{e.brandedRuns} <span className="text-base font-semibold text-zinc-400">({e.retrievabilityPct}%)</span></div>
+                    {e.brandedRuns === 0
+                      ? <div className="text-base font-bold text-zinc-800">{NOT_MEASURED_THIS_SWEEP}</div>
+                      : <div className="text-2xl font-black">{e.brandedCited}/{e.brandedRuns} <span className="text-base font-semibold text-zinc-400">({e.retrievabilityPct}%)</span></div>}
                     {truth && (() => { const a = accuracyWhenNamed(result.runs.filter((r) => r.queryType === 'branded' && r.engine === e.engine), truth); return a && a.named ? <div className="text-[11px] text-zinc-600">{ALIAS.accuracy.plain}: <b>{a.accurate}/{a.named}</b></div> : null; })()}
                     <div className="mt-2 text-sm text-zinc-700 font-semibold">{ALIAS.categoryWin.plain}</div><div className="text-[11px] text-zinc-400">{ALIAS.categoryWin.precise} — search-grounded</div>
                     {/* WO-INTEGRITY-002 B6: a category cell with zero search-grounded runs is
@@ -1671,7 +1675,7 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
                 );
               })()}
               <AgendaBlock lines={buildSweepActionAgenda({
-                brandedRetrievabilityPct: scorecard.brandedRetrievabilityPct,
+                brandedRetrievabilityPct: brandedPctOrNull(scorecard),
                 categoryWinPct: scorecard.categoryRecommendationWinPct,
                 hasFidelityOrCollision: (fidelity?.citedDrifted ?? 0) > 0 || (entityLinking?.collisions.length ?? 0) > 0,
                 collisions: entityLinking?.collisions ?? [],

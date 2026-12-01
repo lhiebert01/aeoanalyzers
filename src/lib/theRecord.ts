@@ -93,10 +93,11 @@ const pair = (f: { cited: number; n: number } | null) => (f && f.n ? `${f.cited}
 /** The figure rows, labelled; each value carries its denominator. */
 function figureRows(f: SweepFigures): [string, string][] {
   return [
-    ['Found when asked by name', `${pair(f.foundByName)} answers`],
-    ['Recommended on category questions', `${pair(f.recommended)} answers`],
+    // N=0 reads "not measured in this sweep", never "not measured answers".
+    ['Found when asked by name', f.foundByName && f.foundByName.n ? `${pair(f.foundByName)} answers` : 'not measured in this sweep'],
+    ['Recommended on category questions', f.recommended && f.recommended.n ? `${pair(f.recommended)} answers` : 'not measured in this sweep'],
     ['Source coverage', f.coverage && f.coverage.n ? `named on ${f.coverage.yes} of ${f.coverage.n} recurring pages` : 'not checked'],
-    ['Corroboration', f.corroboration ? `${f.corroboration.thirdParty} of ${f.corroboration.sources} sources not your own site` : 'not measured'],
+    ['Corroboration', f.corroboration ? `${f.corroboration.thirdParty} of ${f.corroboration.sources} sources not your own site` : 'not measured in this sweep'],
   ];
 }
 

@@ -26,6 +26,7 @@ export const MONTHS = [
   { m: 'Sep', long: 'September', f: 'aeoanalyzers-2026-09-01.json', restated: false, want: 80 },
   { m: 'Oct', long: 'October', f: 'aeoanalyzers-2026-10-08.json', restated: false, want: 88 },
   { m: 'Nov', long: 'November', f: 'aeoanalyzers-2026-11-01.json', restated: false, want: 78 },
+  { m: 'Dec', long: 'December', f: 'aeoanalyzers-2026-12-01.json', restated: false, want: 90 },
 ].map((x) => {
   const b = runs(x.f, 'branded');
   const c = runs(x.f, 'category');
@@ -38,6 +39,7 @@ export const MONTHS = [
 });
 
 export const NOV = 'aeoanalyzers-2026-11-01.json';
+export const DEC = 'aeoanalyzers-2026-12-01.json';
 export const ENGINE_LABEL: Record<string, string> = { claude: 'Claude', perplexity: 'Perplexity', gemini: 'Gemini', openai: 'ChatGPT' };
 export const PER_ENGINE = ['claude', 'perplexity', 'gemini', 'openai'].map((e) => {
   const rs = runs(NOV, 'branded').filter((r) => r.engine === e);
@@ -45,6 +47,13 @@ export const PER_ENGINE = ['claude', 'perplexity', 'gemini', 'openai'].map((e) =
 });
 assertEq('Nov per-engine found', PER_ENGINE.map((p) => [p.name, p.found, p.n]), [
   ['Claude', 10, 10], ['Perplexity', 10, 10], ['Gemini', 10, 10], ['ChatGPT', 1, 10],
+]);
+export const PER_ENGINE_DEC = ['claude', 'perplexity', 'gemini', 'openai'].map((e) => {
+  const rs = runs(DEC, 'branded').filter((r) => r.engine === e);
+  return { key: e, name: ENGINE_LABEL[e], found: rs.filter(isFound).length, n: rs.length };
+});
+assertEq('Dec per-engine found', PER_ENGINE_DEC.map((p) => [p.name, p.found, p.n]), [
+  ['Claude', 10, 10], ['Perplexity', 10, 10], ['Gemini', 10, 10], ['ChatGPT', 6, 10],
 ]);
 
 export const SC = load(NOV).sourceCoverage;

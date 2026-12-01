@@ -31,7 +31,7 @@
     <loc>https://aeoanalyzers.com/blog/i-scored-zero</loc>
 <image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/i-scored-zero-hero-2026-11c.webp</image:loc></image:image>
 <image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/fig-ledger-chart.webp</image:loc></image:image>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -158,7 +158,7 @@
     <loc>https://aeoanalyzers.com/evidence</loc>
 <image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/evidence-hero-2026-11c.webp</image:loc></image:image>
 <image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/fig-ledger-chart.webp</image:loc></image:image>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -198,6 +198,14 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+<url>
+<loc>https://aeoanalyzers.com/blog/december-2026-ledger</loc>
+<image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/december-2026-ledger-hero-2026-11c.webp</image:loc></image:image>
+<image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/fig-ledger-chart.webp</image:loc></image:image>
+<lastmod>2026-12-01</lastmod>
+<changefreq>monthly</changefreq>
+<priority>0.8</priority>
+</url>
 <url>
 <loc>https://aeoanalyzers.com/blog/found-not-recommended</loc>
 <image:image><image:loc>https://aeoanalyzers.com/img/blog/2026-11/found-not-recommended-hero-2026-11c.webp</image:loc></image:image>

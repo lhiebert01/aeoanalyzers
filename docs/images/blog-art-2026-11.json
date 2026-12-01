@@ -213,18 +213,18 @@
   "hero": "/img/blog/2026-11/evidence-hero-2026-11c.webp",
   "heroW": 1600,
   "heroH": 840,
-  "heroAlt": "Our own numbers, every month, whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
+  "heroAlt": "Our own numbers, every month, whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November, 90% in December (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
   "og": "/img/blog/2026-11/og-evidence-2026-11c.jpg",
   "ogW": 1200,
   "ogH": 630,
-  "ogAlt": "AEO Analyzers: Our own numbers, every month, whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
+  "ogAlt": "AEO Analyzers: Our own numbers, every month, whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November, 90% in December (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
   "card": {
    "source": "scripts/build-share-cards.ts",
    "key": "/evidence",
    "headline": "Our own numbers, every month, whatever they say.",
-   "srcSha": "e0f309f8f4ab8fa718d2f4c4c5e24648ad6eebfe7edaaebe0e18ae1957fddcb4",
-   "ogSha": "7d106ee36d2cfd84eb8a9b3591dd4ba739af6febf2c2cea6475a6725c7c66435",
-   "heroSha": "e35cce5eb6ad71d1733266a2c11e8c420e846413d0990e1e729693f637b32977"
+   "srcSha": "5fc90a496cba0055696f80d8766330dc8d0a689638d22668e93b2e78cff140e2",
+   "ogSha": "f1222df300cb37f0d915a42038711b6732a40bdce66c0debc401c6d6a6f02fd2",
+   "heroSha": "961b1e8f9c32b3e1b60972c9fc4734a9f5ac5b5e87acc1df30595df189ee7f05"
   }
  },
  "/blog/found-not-recommended": {
@@ -251,18 +251,18 @@
   "hero": "/img/blog/2026-11/i-scored-zero-hero-2026-11c.webp",
   "heroW": 1600,
   "heroH": 840,
-  "heroAlt": "I ran my own tool on my own site. Zero. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
+  "heroAlt": "I ran my own tool on my own site. Zero. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November, 90% in December (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
   "og": "/img/blog/2026-11/og-i-scored-zero-2026-11c.jpg",
   "ogW": 1200,
   "ogH": 630,
-  "ogAlt": "AEO Analyzers: I ran my own tool on my own site. Zero. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
+  "ogAlt": "AEO Analyzers: I ran my own tool on my own site. Zero. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November, 90% in December (N=40 each, August restated), and recommended in 0 of 200 category answers every month.",
   "card": {
    "source": "scripts/build-share-cards.ts",
    "key": "/blog/i-scored-zero",
    "headline": "I ran my own tool on my own site. Zero.",
-   "srcSha": "b4728317e6ba3b01af8ecf286cbae9bd503d0ec81d004236c3fc50b3e976b174",
-   "ogSha": "0abc5ce7c93f0ee2ea4e25400272b50abd88491089bd1f40fde0ba9a656ef982",
-   "heroSha": "4eebb5168972efd985f6ad7192d1efc3710dc78d59b0b656df111cf3a63396a5"
+   "srcSha": "e7facdeb2bb1affd312e11fa7df73e81c8c8727749b326290f2a7057b92e9d70",
+   "ogSha": "77e87eee52fb6ba2467b5c1ac3f3a72819c3e84e225ddb321a80ef62a8e125bb",
+   "heroSha": "af2b48edab1da073303d4a990bc1a37ad1e313ac1fb91d757cca1acae4ec3d49"
   }
  },
  "/blog/reading-isnt-citing": {
@@ -484,7 +484,7 @@
   "og": "/img/blog/2026-11/og-blog-2026-11c.jpg",
   "ogW": 1200,
   "ogH": 630,
-  "ogAlt": "AEO Analyzers: Our own numbers, published whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November (N=40 each, August restated), and recommended in 0 of 200 category answers every month."
+  "ogAlt": "AEO Analyzers: Our own numbers, published whatever they say. A bar chart of our own monthly measurement: found by name 55% in August, 80% in September, 88% in October, 78% in November, 90% in December (N=40 each, August restated), and recommended in 0 of 200 category answers every month."
  },
  "_embeds": {
   "hero-the-measurement-layer": {
@@ -504,6 +504,25 @@
    "w": 1600,
    "h": 840,
    "alt": "One score is not a measurement. The evidence tells you what to fix. Inputs (buyer questions, engine panel, repeated runs) produce evidence (transcripts, searched or from memory, cited sources, sample and drift), which produces the diagnosis (missing mentions, source gaps, priority actions)."
+  }
+ },
+ "/blog/december-2026-ledger": {
+  "slug": "december-2026-ledger",
+  "hero": "/img/blog/2026-11/december-2026-ledger-hero-2026-11c.webp",
+  "heroW": 1600,
+  "heroH": 840,
+  "heroAlt": "Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name 90% (N=40); recommended in 0 of 200 category answers.",
+  "og": "/img/blog/2026-11/og-december-2026-ledger-2026-11c.jpg",
+  "ogW": 1200,
+  "ogH": 630,
+  "ogAlt": "AEO Analyzers: Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name 90% (N=40); recommended in 0 of 200 category answers.",
+  "card": {
+   "source": "scripts/build-share-cards.ts",
+   "key": "/blog/december-2026-ledger",
+   "headline": "Found by name more often. Recommended: still zero.",
+   "srcSha": "b8e170a56da11250a36a3f920d6c2ead340470a6b276045c5e49f5d8d11a414b",
+   "ogSha": "6b4103ce161b6aaf44a65351863e5e6b3df85dad4daf5c90063efd59e83054bd",
+   "heroSha": "71bbcc4d17790f0ae0969b7d6c6fe5505c9768473822703aa6f55557b9967f8f"
   }
  }
 }

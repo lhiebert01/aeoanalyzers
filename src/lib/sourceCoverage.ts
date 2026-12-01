@@ -247,23 +247,26 @@ export function coverageAction(c: SourceCoverage, vendorDomains: string[] = []):
 }
 
 // ── B10: corroboration in the branded answers (no fetch) ─────────────────────────────────────
-export interface Corroboration { sources: number; thirdParty: number; hosts: string[] }
+export interface Corroboration { sources: number; thirdParty: number; hosts: string[]; /** By-name answers read; 0 = not measured in this sweep. */ answers?: number }
 
 export function corroboration(runs: SweepRunResult[], clientDomain: string, excludeHosts: string[] = []): Corroboration {
   const own = new Set([clientDomain, ...excludeHosts].map((d) => siteOf(d)).filter(Boolean));
   const all = new Set<string>();
+  let answers = 0;
   for (const r of runs) {
     if (r.queryType !== 'branded' || isErroredRun(r) || r.truncated) continue;
+    answers++;
     for (const u of r.sources || []) {
       if (!/^https?:\/\//i.test(String(u)) || isGroundingRedirect(String(u))) continue;
       const h = siteOf(String(u)); if (h) all.add(h);
     }
   }
   const hosts = [...all].filter((h) => !own.has(h)).sort();
-  return { sources: all.size, thirdParty: hosts.length, hosts };
+  return { sources: all.size, thirdParty: hosts.length, hosts, answers };
 }
 
 export function corroborationLine(c: Corroboration): string {
+  if (c.answers === 0) return 'Sources cited when asked about you by name: not measured in this sweep.';
   return `When asked about you by name, engines cited ${c.sources} source${c.sources === 1 ? '' : 's'}; ${c.thirdParty} ${c.thirdParty === 1 ? 'was' : 'were'} not your own site.`;
 }
 

@@ -33,7 +33,8 @@ const doc = {
   truth, truthReadAtUtc: d.truthReadAtUtc,
   accuracyWhenNamed: awn && { accurate: awn.accurate, named: awn.named, pct: awn.pct, checked: awn.checked },
   corpusWatch: watch,
-  sourceCoverage: { fetchedAt: cov.fetchedAt, named: cc.yes, recurringPages: cc.n, couldNotRead: cc.unreadable, distinctSites: cov.distinctSites, rows: cov.rows },
+  // Contact details found on third-party pages are never committed (public repo; noProspectData.test.ts).
+  sourceCoverage: { fetchedAt: cov.fetchedAt, named: cc.yes, recurringPages: cc.n, couldNotRead: cc.unreadable, distinctSites: cov.distinctSites, rows: cov.rows.map(({ contact, ...r }: any) => r), note: 'Contact details found on third-party pages are not kept in the public repository.' },
   summary: { ...d.summary, totalCostUsd: 0, engines: d.summary.engines.map((e: any) => ({ ...e, costUsd: 0 })) },
   runs,
 };

@@ -4,8 +4,43 @@
 import type { AnalysisResult } from '../services/geminiService';
 import { scoreMeaning, weakestDimension, DIMENSION_LABEL, scoreTier, recommendedLine, type CoverInput } from './reportCover';
 
-/** WO-012 A: the domain's latest Citation Sweep, for page one ("Recommended by engines"). */
-export interface LatestSweepFigure { cited: number; n: number; engines: number; at: string }
+/** WO-012 A: the domain's latest Citation Sweep, for page one ("Recommended by engines").
+ *  Dec 1 2026: `series` names the question set (no marker = the main set). When the domain has
+ *  both sets, the main set is the headline and `differentiator` carries the second set's figure. */
+export interface LatestSweepFigure {
+  cited: number; n: number; engines: number; at: string;
+  series?: 'main' | 'differentiator';
+  differentiator?: LatestSweepFigure | null;
+}
+
+export const QUESTION_SET_LABEL = {
+  main: 'Main question set',
+  differentiator: 'Second question set (differentiator questions)',
+} as const;
+
+type StoredSweepRow = { summary?: any; created_at: string };
+const seriesOfSummary = (summary: any): 'main' | 'differentiator' => (summary?.panel?.series === 'differentiator' ? 'differentiator' : 'main');
+function figureOf(row: StoredSweepRow): LatestSweepFigure | null {
+  const engines: any[] = Array.isArray(row?.summary?.engines) ? row.summary.engines : [];
+  const n = engines.reduce((a, e) => a + (Number(e.categoryRuns) || 0), 0);
+  const cited = engines.reduce((a, e) => a + (Number(e.categoryCited) || 0), 0);
+  return n ? { cited, n, engines: engines.length, at: row.created_at, series: seriesOfSummary(row.summary) } : null;
+}
+
+/** From stored sweeps (newest first): the latest MAIN-set sweep is the headline; the latest
+ *  differentiator sweep rides along as the second set. With only one set, that set leads. */
+export function latestSweepFromRows(rows: StoredSweepRow[]): LatestSweepFigure | null {
+  const pick = (series: 'main' | 'differentiator') => {
+    for (const r of rows || []) if (seriesOfSummary(r?.summary) === series) { const f = figureOf(r); if (f) return f; }
+    return null;
+  };
+  const main = pick('main'), diff = pick('differentiator');
+  if (main) return diff ? { ...main, differentiator: diff } : main;
+  return diff;
+}
+
+const setLine = (f: LatestSweepFigure) =>
+  `${QUESTION_SET_LABEL[f.series === 'differentiator' ? 'differentiator' : 'main']}: ${recommendedLine(f.cited, f.n, f.engines, f.at)}`;
 
 const WEIGHT: Record<'entity' | 'density' | 'clarity' | 'structure', string> = { entity: '30% of score', density: '30% of score', clarity: '20% of score', structure: '20% of score' };
 
@@ -34,7 +69,13 @@ export function buildScoreCover(result: AnalysisResult, analyzedUrl: string, pre
     split: {
       readiness: { score: typeof result.score === 'number' ? result.score : null },
       recommended: latestSweep && latestSweep.n
-        ? { pct: Math.round((100 * latestSweep.cited) / latestSweep.n), line: recommendedLine(latestSweep.cited, latestSweep.n, latestSweep.engines, latestSweep.at) }
+        ? {
+          pct: Math.round((100 * latestSweep.cited) / latestSweep.n),
+          line: setLine(latestSweep),
+          secondSet: latestSweep.series !== 'differentiator' && latestSweep.differentiator && latestSweep.differentiator.n
+            ? `${setLine({ ...latestSweep.differentiator, series: 'differentiator' })}. Reported on its own line and kept separate from the main figure.`
+            : null,
+        }
         : { pct: null, line: '' },
     },
     title: 'AEO Analysis Report',

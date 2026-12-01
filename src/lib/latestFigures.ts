@@ -4,7 +4,7 @@
 // it to their rows). Best-effort: a failed read means "Not yet measured", never a guess.
 import { supabaseQuery } from '../supabase';
 import { normalizeDomain } from './citationSweep';
-import type { LatestSweepFigure } from './scoreCover';
+import { latestSweepFromRows, type LatestSweepFigure } from './scoreCover';
 
 export async function latestScoreFor(domain: string): Promise<{ score: number } | null> {
   const want = normalizeDomain(domain);
@@ -16,14 +16,12 @@ export async function latestScoreFor(domain: string): Promise<{ score: number } 
 }
 
 /** Category recommendation from the stored per-engine summary: the same rules as the scorecard
- *  (errored, cut-off and from-memory answers are not counted). */
+ *  (errored, cut-off and from-memory answers are not counted). The headline is the latest MAIN-set
+ *  sweep; a differentiator-series sweep is the second question set and gets its own line. */
 export async function latestSweepFor(domain: string): Promise<LatestSweepFigure | null> {
   const want = normalizeDomain(domain);
   if (!want) return null;
-  const { data, error } = await supabaseQuery('citation_sweeps', `select=summary,created_at&domain=ilike.${encodeURIComponent(want)}&order=created_at.desc&limit=1`, 8000);
-  if (error || !Array.isArray(data) || !data[0]?.summary?.engines) return null;
-  const engines: any[] = data[0].summary.engines;
-  const n = engines.reduce((a, e) => a + (Number(e.categoryRuns) || 0), 0);
-  const cited = engines.reduce((a, e) => a + (Number(e.categoryCited) || 0), 0);
-  return n ? { cited, n, engines: engines.length, at: data[0].created_at } : null;
+  const { data, error } = await supabaseQuery('citation_sweeps', `select=summary,created_at&domain=ilike.${encodeURIComponent(want)}&order=created_at.desc&limit=20`, 8000);
+  if (error || !Array.isArray(data)) return null;
+  return latestSweepFromRows(data);
 }

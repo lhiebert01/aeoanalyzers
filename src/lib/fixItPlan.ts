@@ -159,7 +159,7 @@ function figures(inp: PlanInput) {
 export function diagnose(f: { foundPct: number | null; accPct: number | null; recPct: number | null }): { line: string; rule: string } {
   if (f.foundPct !== null && f.foundPct < 90) return { line: "Engines don't reliably find you yet", rule: `found by name ${f.foundPct}% (below 90%)` };
   if (f.accPct !== null && f.accPct < 90) return { line: 'Engines find you but say things that are wrong', rule: `found by name ${f.foundPct}%, described accurately ${f.accPct}% (below 90%)` };
-  if (f.recPct !== null && f.recPct < 10) return { line: "Engines know you but don't recommend you: the next steps are off your site", rule: `found by name ${f.foundPct}%${f.accPct !== null ? ` and accurate ${f.accPct}%` : ' (accuracy not measured: no site snapshot)'}, recommended ${f.recPct}% (below 10%)` };
+  if (f.recPct !== null && f.recPct < 10) return { line: f.foundPct === null ? "Engines don't recommend you yet: the next steps are off your site" : "Engines know you but don't recommend you: the next steps are off your site", rule: `found by name ${f.foundPct === null ? 'not measured in this sweep' : `${f.foundPct}%${f.accPct !== null ? ` and accurate ${f.accPct}%` : ' (accuracy not measured: no site snapshot)'}`}, recommended ${f.recPct}% (below 10%)` };
   return { line: 'Keep measuring; work the lanes in order.', rule: 'no threshold crossed' };
 }
 

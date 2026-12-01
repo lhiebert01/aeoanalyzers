@@ -65,10 +65,10 @@ describe('the ledger matches what the stored transcripts actually say', () => {
     expect(categoryPct(SEP)).toEqual({ pct: 0, n: 200 });
   });
 
-  // The summary cards always show the LATEST month (November from 1 Nov 2026); earlier rows stay in the table.
+  // The summary cards always show the LATEST month (December from 1 Dec 2026); earlier rows stay in the table.
   it('publishes the recomputed latest-month figure on BOTH surfaces', () => {
-    const { pct } = brandedPct('aeoanalyzers-2026-11-01.json');
-    const prev = brandedPct('aeoanalyzers-2026-10-08.json').pct;
+    const { pct } = brandedPct('aeoanalyzers-2026-12-01.json');
+    const prev = brandedPct('aeoanalyzers-2026-11-01.json').pct;
     expect(page,   'Part 1 summary card').toContain(`<div class="num">${pct}%</div>`);
     expect(ledger, '/evidence summary card').toContain(`<div class="num">${pct}%</div>`);
     // Green ("up") only when the latest month actually rose; a fall is shown plainly.
@@ -95,7 +95,7 @@ describe('the ledger matches what the stored transcripts actually say', () => {
 
   it('the ledger declares itself a Dataset with both measures and their N', () => {
     expect(ledger).toContain('"@type": "Dataset"');
-    const L = 'aeoanalyzers-2026-11-01.json';
+    const L = 'aeoanalyzers-2026-12-01.json';
     expect(ledger).toContain(`"value": ${brandedPct(L).pct}`);
     expect(ledger).toContain(`N=${brandedPct(L).n}`);
     expect(ledger).toContain(`N=${categoryPct(L).n}`);
@@ -103,8 +103,8 @@ describe('the ledger matches what the stored transcripts actually say', () => {
 
   it('states the month-over-month move as the arithmetic actually gives it', () => {
     // From October the summary states each month's figure rather than one delta.
-    const L = 'aeoanalyzers-2026-11-01.json';
-    expect(page).toContain(`Found by name: ${brandedPct(L).pct}% in November, ${brandedPct('aeoanalyzers-2026-10-08.json').pct}% in October, ${brandedPct(SEP).pct}% in September, ${brandedPct(AUG).pct}% in August.`);
+    const L = 'aeoanalyzers-2026-12-01.json';
+    expect(page).toContain(`Found by name: ${brandedPct(L).pct}% in December, ${brandedPct('aeoanalyzers-2026-11-01.json').pct}% in November, ${brandedPct('aeoanalyzers-2026-10-08.json').pct}% in October, ${brandedPct(SEP).pct}% in September, ${brandedPct(AUG).pct}% in August.`);
     expect(page).not.toContain('rose 27 points');   // the figure we nearly shipped
   });
 
@@ -256,9 +256,9 @@ describe('October 2026 row', () => {
   it('the ledger renders exactly those figures, and the summaries point at October', () => {
     expect(ledger).toMatch(/October 2026<\/td>\s*<td[^>]*><span class="fig flat">88%<\/span><span class="nn">N=40<\/span><\/td>/);
     expect(ledger).toMatch(/<span class="fig flat">100%<\/span><span class="nn">40 of 40 named<\/span>/);
-    // From 1 Nov 2026 the summaries point at November (78% of 40).
-    expect(readFileSync(root('public/blog/index.html'), 'utf8')).toContain('<span class="ls-n good">78%</span>');
-    expect(page).toContain('<span class="ls-n good">78%</span>');
+    // From 1 Dec 2026 the summaries point at December (90% of 40).
+    expect(readFileSync(root('public/blog/index.html'), 'utf8')).toContain('<span class="ls-n good">90%</span>');
+    expect(page).toContain('<span class="ls-n good">90%</span>');
     expect(ledger).toMatch(/November 2026<\/td>\s*<td[^>]*><span class="fig flat">78%<\/span><span class="nn">N=40<\/span><\/td>/);
   });
   it('accuracy-when-named on the page recomputes from transcripts + stored site facts, for every month', async () => {
@@ -266,7 +266,7 @@ describe('October 2026 row', () => {
     const { scoreRun } = await import('../lib/citationSweep');
     const client = { domain: 'aeoanalyzers.com', brand: 'AEO Analyzers' };
     const comps = [{ name: 'Profound' }, { name: 'Otterly AI' }, { name: 'Peec AI' }];
-    for (const [f, truthKey, shown] of [[AUG, 'truthForAccuracy', '40 of 40'], [SEP, 'truthForAccuracy', '31 of 32'], [OCT, 'truth', '40 of 40'], ['aeoanalyzers-2026-11-01.json', 'truth', '30 of 40']] as const) {
+    for (const [f, truthKey, shown] of [[AUG, 'truthForAccuracy', '40 of 40'], [SEP, 'truthForAccuracy', '31 of 32'], [OCT, 'truth', '40 of 40'], ['aeoanalyzers-2026-11-01.json', 'truth', '30 of 40'], ['aeoanalyzers-2026-12-01.json', 'truth', '32 of 40']] as const) {
       const d = load(f);
       const a = accuracyWhenNamed(d.runs.map((r: any) => scoreRun(r, client, comps)).filter((r: any) => r.queryType === 'branded'), d[truthKey])!;
       expect(`${a.accurate} of ${a.named}`).toBe(shown);
@@ -279,6 +279,31 @@ describe('October 2026 row', () => {
     expect(sitePublishedIssues('AEO Analyzers is an AI simulation engine.', truth).map((i) => i.type)).toEqual(['retired_name']);
     expect(sitePublishedIssues('AEO Analyzers is an AI Simulation Engine.', truth).map((i) => i.type)).toEqual(['retired_name']);
     expect(sitePublishedIssues('AEO Analyzers measures answer engines.', truth)).toEqual([]);
+  });
+  it('December 2026 row: 90% of 40 found by name, 0% of 200 recommended, under the same rules', () => {
+    const DEC = 'aeoanalyzers-2026-12-01.json';
+    expect(brandedPct(DEC)).toEqual({ pct: 90, n: 40 });
+    expect(categoryPct(DEC)).toEqual({ pct: 0, n: 200 });
+    expect(ledger).toMatch(/December 2026<\/td>\s*<td[^>]*><span class="fig up">90%<\/span><span class="nn">N=40<\/span><\/td>/);
+    const post = readFileSync(root('public/blog/december-2026-ledger/index.html'), 'utf8');
+    expect(post).toContain('90% of 40 answers');
+    expect(post).toContain('0 of 200 category answers');
+    expect(ledger).toContain('href="/blog/december-2026-ledger"');
+  });
+  it('the differentiator series is reported apart and never pooled into the ledger figures', () => {
+    const d1 = ['aeoanalyzers-d1-2026-11-01.json', 'aeoanalyzers-d1-2026-12-01.json'];
+    for (const f of d1) {
+      const d = load(f);
+      expect(d.series).toBe('differentiator');
+      expect(d.runs.filter((r: Run) => r.queryType === 'branded')).toHaveLength(0);
+      const c = categoryPct(f);
+      expect(c.n).toBe(120);
+      const hits = d.runs.filter((r: Run) => r.domainCited).length;
+      expect(ledger).toContain(`<span class="fig flat">${hits} of 120</span>`);
+    }
+    // The main-series summary cards carry the main series only.
+    expect(ledger).toContain(`<div class="num">${brandedPct('aeoanalyzers-2026-12-01.json').pct}%</div>`);
+    expect(ledger).toContain('id="differentiator-series"');
   });
   it('no committed baseline carries a cost figure (the repo is public)', () => {
     const { readdirSync } = require('node:fs') as typeof import('node:fs');

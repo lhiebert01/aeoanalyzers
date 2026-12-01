@@ -684,6 +684,36 @@
    "text": "AEO Analyzers Expands AI Measurement to Five Engines",
    "class": "GENERAL",
    "note": "<title> of the Release 3 post: the founder-approved headline shortened to the 65-character SERP limit"
+  },
+  {
+   "file": "public/blog/december-2026-ledger/index.html",
+   "text": "Every month we ask four AI answer engines the same twelve questions about our own product",
+   "class": "DATED",
+   "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
+  },
+  {
+   "file": "public/blog/december-2026-ledger/index.html",
+   "text": "Claude, Perplexity and Gemini returned the site in all ten of their answers both months.",
+   "class": "DATED",
+   "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
+  },
+  {
+   "file": "public/blog/december-2026-ledger/index.html",
+   "text": "The January measurement uses the same twelve questions, the same four engines",
+   "class": "DATED",
+   "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
+  },
+  {
+   "file": "public/evidence/index.html",
+   "text": "against 1 of 10 in November; Claude, Perplexity and Gemini returned it every time.",
+   "class": "DATED",
+   "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
+  },
+  {
+   "file": "public/evidence/index.html",
+   "text": "Same four engines, web search on, five runs each, 120 answers a run.",
+   "class": "DATED",
+   "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
   }
  ]
 }

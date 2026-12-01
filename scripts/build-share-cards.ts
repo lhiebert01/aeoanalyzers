@@ -142,8 +142,9 @@ const loop = (steps: string[]) => `<div style="width:100%;position:relative;heig
 type Card = { key: string; kicker: string; h1: string; h2?: string; layout?: 'stack' | 'split'; d: string; alt: string; out?: string };
 const KICK: Record<string, string> = { 'Start here': 'Start here', 'How to': 'How to', 'The Honest-Zero ledger': 'The Honest Zero', 'Buyer series': 'Buyer series', 'Behind the scenes': 'Behind the scenes' };
 const sec = (path: string) => KICK[PLAN.pages.find((p: { path: string }) => p.path === path)?.section] || 'Field notes';
-const nov = MONTHS[MONTHS.length - 1];
-const ledgerAlt = `A bar chart of our own monthly measurement: found by name ${MONTHS.map((m) => `${m.pct}% in ${m.long}`).join(', ')} (N=40 each, August restated), and recommended in ${nov.cat} of ${nov.catN} category answers every month.`;
+const nov = MONTHS.find((m) => m.m === 'Nov')!; // the November post and answer pages keep their own month
+const latest = MONTHS[MONTHS.length - 1];
+const ledgerAlt = `A bar chart of our own monthly measurement: found by name ${MONTHS.map((m) => `${m.pct}% in ${m.long}`).join(', ')} (N=40 each, August restated), and recommended in ${latest.cat} of ${latest.catN} category answers every month.`;
 if (quoteHits !== claudeBy.length) throw new Error('said-vs-site quote count changed');
 
 const CARDS: Card[] = [
@@ -185,6 +186,9 @@ const CARDS: Card[] = [
   { key: '/blog/found-not-recommended', kicker: sec('/blog/found-not-recommended'), h1: 'Found by name.', h2: 'Not recommended.',
     d: stats([{ lab: 'Found by name', val: `${nov.pct}%`, sub: `${nov.long} 2026 · N=${nov.n}` }, { lab: 'Recommended', val: `${nov.cat} of ${nov.catN}`, sub: 'Category answers · every month', zero: nov.cat === 0 }]),
     alt: `Two panels from our own measurement: found by name ${nov.pct}% in ${nov.long} 2026 (N=${nov.n}); recommended in ${nov.cat} of ${nov.catN} category answers, every month.` },
+  { key: '/blog/december-2026-ledger', kicker: sec('/blog/december-2026-ledger'), h1: 'Found by name more often.', h2: 'Recommended: still zero.',
+    d: stats([{ lab: 'Found by name', val: `${latest.pct}%`, sub: `${latest.long} 2026 · N=${latest.n}` }, { lab: 'Recommended', val: `${latest.cat} of ${latest.catN}`, sub: `Category answers · ${latest.long} 2026`, zero: latest.cat === 0 }]),
+    alt: `Two panels from our own ${latest.long} 2026 measurement: found by name ${latest.pct}% (N=${latest.n}); recommended in ${latest.cat} of ${latest.catN} category answers.` },
   { key: '/blog/i-scored-zero', kicker: sec('/blog/i-scored-zero'), h1: 'I ran my own tool', h2: 'on my own site. Zero.', d: ledger(),
     alt: ledgerAlt },
   { key: '/blog/reading-isnt-citing', kicker: sec('/blog/reading-isnt-citing'), h1: 'Being read', h2: 'is not being cited.',

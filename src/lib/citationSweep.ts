@@ -312,6 +312,12 @@ function positivelyMentioned(text: string, matchesSubject: (clause: string) => b
  *  information about X"). An answer that only NAMES the brand counts toward "described accurately when
  *  named", not toward found. Our own published months are unchanged by this: 22, 32 and 35 of 40. */
 export const EXPLICIT_NOT_FOUND = /(could ?n'?t find|couldn.t find|unable to find|no (?:specific )?(?:website|information|results?) (?:specifically )?(?:at|about|for)|don'?t have (?:any )?(?:specific )?information|(?:do not|don'?t|does not|doesn'?t) (?:contain|include|mention|have) (?:any )?(?:specific )?information (?:about|on|for))/i;
+/** Dec 1 2026: a sweep that asked no by-name questions (N=0) has no "found when asked by name"
+ *  figure. Every surface prints this phrase instead of 0%, 0/0 or a diagnosis built on a zero. */
+export const NOT_MEASURED_THIS_SWEEP = 'not measured in this sweep';
+/** The by-name percentage, or null when the sweep scored no by-name answers. */
+export const brandedPctOrNull = (sc: { brandedRetrievabilityPct: number; brandedRuns: number }): number | null =>
+  sc.brandedRuns > 0 ? sc.brandedRetrievabilityPct : null;
 export function foundByName(r: { domainCited?: boolean; siteNotFound?: boolean; transcript?: string }): boolean {
   return !!r.domainCited && !r.siteNotFound && !EXPLICIT_NOT_FOUND.test(r.transcript || '');
 }

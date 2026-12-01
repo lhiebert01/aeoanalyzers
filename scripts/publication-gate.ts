@@ -62,6 +62,8 @@ function resolveFromBaseline(sweepId: string): ResolvedSweep | null {
     brand: d.brand || undefined,
     competitors: Array.isArray(d.competitors) ? d.competitors : [],
     runs: runs as SweepRunResult[], // empty array => gate blocks, by design
+    // The site facts the accuracy figure was checked against, stored on the baseline at run time.
+    truth: d.truth ?? d.truthForAccuracy ?? null,
   };
 }
 

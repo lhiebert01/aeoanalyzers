@@ -1,0 +1,51 @@
+[
+ {
+  "location": "/evidence December row and /blog/december-2026-ledger: found by name",
+  "rendered": "90",
+  "sweepId": "baseline:aeoanalyzers-2026-12-01.json",
+  "metric": "brandedRetrievabilityPct",
+  "statedN": 40
+ },
+ {
+  "location": "/evidence December row and /blog/december-2026-ledger: recommended to buyers",
+  "rendered": "0",
+  "sweepId": "baseline:aeoanalyzers-2026-12-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 200
+ },
+ {
+  "location": "/evidence December row: described accurately when named (32 of 40)",
+  "rendered": "80",
+  "sweepId": "baseline:aeoanalyzers-2026-12-01.json",
+  "metric": "accuracyWhenNamedPct",
+  "statedN": 40
+ },
+ {
+  "location": "/blog/december-2026-ledger: November comparator, found by name",
+  "rendered": "78",
+  "sweepId": "baseline:aeoanalyzers-2026-11-01.json",
+  "metric": "brandedRetrievabilityPct",
+  "statedN": 40
+ },
+ {
+  "location": "/blog/december-2026-ledger: November comparator, recommended to buyers",
+  "rendered": "0",
+  "sweepId": "baseline:aeoanalyzers-2026-11-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 200
+ },
+ {
+  "location": "/evidence differentiator table and the December post: 4 of 120 (November 1, 2026)",
+  "rendered": "3",
+  "sweepId": "baseline:aeoanalyzers-d1-2026-11-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 120
+ },
+ {
+  "location": "/evidence differentiator table and the December post: 14 of 120 (December 1, 2026)",
+  "rendered": "12",
+  "sweepId": "baseline:aeoanalyzers-d1-2026-12-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 120
+ }
+]

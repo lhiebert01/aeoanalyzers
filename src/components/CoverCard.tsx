@@ -27,6 +27,7 @@ export function CoverCard({ cover }: { cover: CoverInput }) {
                 <div className="text-xs text-zinc-600 mt-1">{sp.recommended.pct === null ? <a className="underline" href="/sweeps">Run a Citation Sweep</a> : sp.recommended.line}</div>
               </div>
             </div>
+            {sp.recommended.secondSet && <p className="text-sm text-zinc-800 mt-3">{sp.recommended.secondSet}</p>}
             {bridge && <p className="text-sm text-zinc-800 mt-3">{bridge}</p>}
             <p className="text-sm text-zinc-800 mt-2"><b>{SPLIT.nextTitle}:</b> <a className="underline" href={SPLIT.nextUrl}>{SPLIT.nextText}</a></p>
           </div>

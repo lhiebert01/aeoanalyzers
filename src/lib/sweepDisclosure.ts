@@ -9,6 +9,7 @@
 // 4.4 Two dates on the same configs are a series: the product shows both, the delta and a
 //     link to each date's transcripts — the pairing that was assembled by hand on Oct 8.
 import type { SweepRunResult, SweepScorecard, SweepSummary } from './citationSweep';
+import { NOT_MEASURED_THIS_SWEEP } from './citationSweep.js';
 import { panelOf, type PanelVersion } from './panel.js';
 
 /** Bump when a scoring rule changes (strict branded rule, errored exclusion, grounding). */
@@ -38,7 +39,8 @@ export function describeDenominator(
   };
   const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const category = `N=${sc.categoryRuns} scored answers = ${s(q(cat), 'question')} × ${s(engines, 'engine')} × ${s(runsPerQuery, 'run')} = ${cat.length} category answers${parts(cat, sc.modelPriorRuns)}.`;
-  const branded = `N=${sc.brandedRuns} = ${s(q(br), 'question')} × ${s(engines, 'engine')} × ${s(runsPerQuery, 'run')} = ${br.length} branded answers${parts(br, 0)}.`;
+  // N=0 because no by-name question was asked: say so, never "N=0 = 0 questions".
+  const branded = !br.length ? `${NOT_MEASURED_THIS_SWEEP}, because it asked no by-name questions.` : `N=${sc.brandedRuns} = ${s(q(br), 'question')} × ${s(engines, 'engine')} × ${s(runsPerQuery, 'run')} = ${br.length} branded answers${parts(br, 0)}.`;
   return { branded, category };
 }
 

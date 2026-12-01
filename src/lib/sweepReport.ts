@@ -11,7 +11,7 @@
 // Nothing that was in the report is removed; it is reordered and re-set. Metric labels show
 // the plain-English label first and the precise label second (Lane F).
 
-import { sweepScorecard, confidenceLabel, CONFIDENCE_RULE, effectiveCompetitorSet, type SweepSummary, type SweepRunResult, type Competitor } from './citationSweep';
+import { sweepScorecard, brandedPctOrNull, NOT_MEASURED_THIS_SWEEP, confidenceLabel, CONFIDENCE_RULE, effectiveCompetitorSet, type SweepSummary, type SweepRunResult, type Competitor } from './citationSweep';
 import { buildFixItPlan, fixItPlanMarkdown, type PlanInput } from './fixItPlan';
 import type { SearchStanding } from './searchStanding';
 import { segmentBreakdown, winnableSegment, segmentSummaryNote, classifyQuerySegment, SEGMENT_LABEL } from './querySegment';
@@ -167,7 +167,7 @@ function agendaInputs(inp: SweepReportInputs): SweepActionInputs {
   const { result: r, fidelity, entityLinking, authority, truth, ownedDomains } = inp;
   const sc = sweepScorecard(r.runs, { domain: r.domain, brand: r.brand || undefined }, inp.competitors);
   return {
-    brandedRetrievabilityPct: sc.brandedRetrievabilityPct,
+    brandedRetrievabilityPct: brandedPctOrNull(sc),
     categoryWinPct: sc.categoryRecommendationWinPct,
     hasFidelityOrCollision: (fidelity?.citedDrifted ?? 0) > 0 || (entityLinking?.collisions.length ?? 0) > 0,
     collisions: entityLinking?.collisions ?? [],
@@ -219,7 +219,7 @@ export function buildSweepCover(inp: SweepReportInputs): CoverInput {
   const meaning = sweepMeaning({
     accuracy: awn && { accurate: awn.accurate, named: awn.named, checked: awn.checked },
     brand,
-    brandedPct: sc.brandedRetrievabilityPct, brandedN: sc.brandedRuns,
+    brandedPct: brandedPctOrNull(sc), brandedN: sc.brandedRuns,
     categoryPct: sc.categoryRecommendationWinPct, categoryN: sc.categoryRuns,
     ownedPct: sc.ownedCitationRatePct,
     topNamed: named[0] ? { name: named[0].name, count: named[0].count } : null,
@@ -243,7 +243,7 @@ export function buildSweepCover(inp: SweepReportInputs): CoverInput {
     date: fmtDate(r.generatedAt),
     preparedBy: inp.preparedBy || 'AEO Analyzers',
     headlines: [
-      { plain: ALIAS.retrievability.plain, precise: ALIAS.retrievability.precise, value: val(sc.brandedRetrievabilityPct), note: sc.brandedRuns ? `${conf(sc.brandedRuns)}${awn && awn.named ? ` · ${ALIAS.accuracy.plain.toLowerCase()} in ${awn.accurate} of ${awn.named}` : ''}` : undefined },
+      { plain: ALIAS.retrievability.plain, precise: ALIAS.retrievability.precise, value: sc.brandedRuns ? val(sc.brandedRetrievabilityPct) : NOT_MEASURED_THIS_SWEEP, note: sc.brandedRuns ? `${conf(sc.brandedRuns)}${awn && awn.named ? ` · ${ALIAS.accuracy.plain.toLowerCase()} in ${awn.accurate} of ${awn.named}` : ''}` : undefined },
       { plain: ALIAS.categoryWin.plain, precise: `${ALIAS.categoryWin.precise} — search-grounded answers only`, value: val(sc.categoryRecommendationWinPct), note: sc.categoryRuns ? `${conf(sc.categoryRuns)} · ${(() => { const p = splitFor(r, groundedCategory(r)); return `${p.prominent} prominent / ${p.mentioned} mentioned`; })()}` : undefined },
       { plain: ALIAS.owned.plain, precise: ALIAS.owned.precise, value: val(sc.ownedCitationRatePct), note: sc.ownedCitationN ? conf(sc.ownedCitationN) : undefined },
     ],
@@ -331,7 +331,7 @@ function buildSweepReportRaw(inp: SweepReportInputs): string {
   const scoreCell = (v: number | null, n: number) => (v === null ? '—' : `**${v}%** (N=${n}, ${confidenceLabel(n)})`);
   out.push('| What it measures | Result |');
   out.push('| --- | --- |');
-  out.push(`| **${ALIAS.retrievability.plain}** — ${ALIAS.retrievability.precise.toLowerCase()} | ${scoreCell(sc.brandedRetrievabilityPct, sc.brandedRuns)} |`);
+  out.push(`| **${ALIAS.retrievability.plain}** — ${ALIAS.retrievability.precise.toLowerCase()} | ${sc.brandedRuns ? scoreCell(sc.brandedRetrievabilityPct, sc.brandedRuns) : NOT_MEASURED_THIS_SWEEP} |`);
   out.push(`| **${ALIAS.categoryWin.plain}** — ${ALIAS.categoryWin.precise.toLowerCase()} | ${scoreCell(sc.categoryRecommendationWinPct, sc.categoryRuns)} |`);
   {
     const awn = accuracyWhenNamed(r.runs.filter((x) => x.queryType === 'branded'), truth);
@@ -506,7 +506,7 @@ function buildSweepReportRaw(inp: SweepReportInputs): string {
     } else if (e.truncatedBlocked) {
       out.push(`- Column unreliable — ${e.truncatedRuns} answers were cut off by the token cap (not a real measurement; re-run at a higher cap).`);
     } else {
-      out.push(`- ${ALIAS.retrievability.plain} (${ALIAS.retrievability.precise.toLowerCase()}): **${e.brandedCited}/${e.brandedRuns}** (${e.retrievabilityPct}%)`);
+      out.push(`- ${ALIAS.retrievability.plain} (${ALIAS.retrievability.precise.toLowerCase()}): ${e.brandedRuns ? `**${e.brandedCited}/${e.brandedRuns}** (${e.retrievabilityPct}%)` : NOT_MEASURED_THIS_SWEEP}`);
       { const a = accuracyWhenNamed(r.runs.filter((x) => x.queryType === 'branded' && x.engine === e.engine), truth); if (a && a.named) out.push(`- ${ALIAS.accuracy.plain}: **${a.accurate}/${a.named}** (${a.pct}%)`); }
       out.push(e.categoryRuns === 0
         ? `- ${ALIAS.categoryWin.plain} (${ALIAS.categoryWin.precise.toLowerCase()}): Unmeasured — no search invoked${e.modelPriorRuns > 0 ? ` (${e.modelPriorRuns} answered from memory)` : ''}`

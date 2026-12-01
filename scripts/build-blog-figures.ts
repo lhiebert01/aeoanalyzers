@@ -454,14 +454,14 @@ const figs: Fig[] = [];
     <span style="position:absolute;left:-74px;width:60px;text-align:right;bottom:${(v / 100) * plotH - 12}px;font-size:18px;color:${C.muted}">${v}%</span>`).join('');
   const bars = MONTHS.map((m) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">
     <span style="font-weight:700;font-size:34px;color:${C.white};margin-bottom:10px">${m.pct}%</span>
-    <div style="width:120px;height:${(m.pct / 100) * plotH}px;background:${C.teal};border-radius:6px 6px 0 0"></div></div>`).join('');
+    <div style="width:${MONTHS.length > 4 ? 100 : 120}px;height:${(m.pct / 100) * plotH}px;background:${C.teal};border-radius:6px 6px 0 0"></div></div>`).join('');
   const labels = MONTHS.map((m) => `<div style="flex:1;text-align:center;padding-top:14px">
     <p style="font-weight:700;font-size:24px;color:${C.white}">${m.long} 2026</p><p style="font-size:19px;color:${C.muted};margin-top:2px">N=${m.n}${m.restated ? ' · <span style="color:' + C.lav + '">restated</span>' : ''}</p></div>`).join('');
   const rec = MONTHS.map((m) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:10px">
-    <div style="width:120px;height:4px;border-radius:2px;background:${m.cat === 0 ? C.red : C.lav}"></div><p style="font-weight:800;font-size:28px;color:${m.cat === 0 ? C.red : C.white}">${m.cat} of ${m.catN}</p></div>`).join('');
+    <div style="width:${MONTHS.length > 4 ? 100 : 120}px;height:4px;border-radius:2px;background:${m.cat === 0 ? C.red : C.lav}"></div><p style="font-weight:800;font-size:28px;color:${m.cat === 0 ? C.red : C.white}">${m.cat} of ${m.catN}</p></div>`).join('');
   figs.push({
     id: 'ledger-chart',
-    html: `${header('Found by name, but not recommended', 'AEO Analyzers’ own monthly measurement, August to November 2026.')}
+    html: `${header('Found by name, but not recommended', `AEO Analyzers’ own monthly measurement, ${MONTHS[0].long} to ${MONTHS[MONTHS.length - 1].long} 2026.`)}
     <div class="panel" style="padding:36px 40px 30px 120px">
       <p style="font-weight:700;font-size:24px;color:${C.white};margin-left:-80px;margin-bottom:26px">Found by name <span style="font-weight:400;color:${C.grey}">· share of by-name answers that found our site</span></p>
       <div style="position:relative;height:${plotH + 56}px"><div style="position:absolute;left:0;right:0;bottom:0;height:${plotH}px">${grid}</div>
@@ -472,8 +472,8 @@ const figs: Fig[] = [];
         <div style="display:flex;margin-left:80px">${rec}</div></div>
     </div>
     ${footer('Source: AEO Analyzers’ own monthly measurement (panel v1.1), stored answers.')}`,
-    alt: `Bar chart of AEO Analyzers' own monthly measurement, August to November 2026. Found by name (share of 40 by-name answers that found our site): ${MONTHS.map((m) => `${m.long} ${m.pct}%${m.restated ? ' (restated)' : ''}`).join(', ')}. Recommended to buyers (category answers that cited our site): ${MONTHS[0].cat} of ${MONTHS[0].catN} in every month. Source: panel v1.1, stored answers.`,
-    caption: 'Found by name rose from 55% in August (restated) to 80%, 88% and 78% (N=40 each), while recommended to buyers stayed at 0 of 200 every month. Source: AEO Analyzers’ own monthly measurement (panel v1.1), stored answers.',
+    alt: `Bar chart of AEO Analyzers' own monthly measurement, ${MONTHS[0].long} to ${MONTHS[MONTHS.length - 1].long} 2026. Found by name (share of 40 by-name answers that found our site): ${MONTHS.map((m) => `${m.long} ${m.pct}%${m.restated ? ' (restated)' : ''}`).join(', ')}. Recommended to buyers (category answers that cited our site): ${MONTHS[0].cat} of ${MONTHS[0].catN} in every month. Source: panel v1.1, stored answers.`,
+    caption: `Found by name: ${MONTHS.map((m) => `${m.pct}% in ${m.long}${m.restated ? ' (restated)' : ''}`).join(', ')} (N=40 each). Recommended to buyers: 0 of 200 every month. Source: AEO Analyzers’ own monthly measurement (panel v1.1), stored answers.`,
   });
 }
 

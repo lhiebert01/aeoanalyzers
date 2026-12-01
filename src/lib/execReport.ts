@@ -18,7 +18,7 @@
 // later template session; the mechanics + slots are what ship now.
 
 import {
-  sweepScorecard, aggregateSweep, scoreRun, detectCompetitors, normalizeDomain, confidenceLabel,
+  sweepScorecard, aggregateSweep, scoreRun, detectCompetitors, normalizeDomain, confidenceLabel, brandedPctOrNull, NOT_MEASURED_THIS_SWEEP,
   type SweepRunResult, type Competitor, type SweepScorecard, type SweepSummary,
 } from './citationSweep';
 import { avgPawc } from './pawc';
@@ -79,7 +79,8 @@ export interface ExecReportData {
   runCount: number;
   /** The worst defensible gap — drives the subject line + Finding 3 (WO 1.2). */
   headline: {
-    brandedPct: number;
+    /** null when the sweep scored no by-name answers (N=0): not measured, never 0%. */
+    brandedPct: number | null;
     categoryWinPct: number;
     ownedCitationPct: number | null;
     topCompetitor: { name: string; count: number } | null;
@@ -157,7 +158,7 @@ export function assembleReportData(input: {
     factDensity, competitiveGaps,
     runCount: runs.length,
     headline: {
-      brandedPct: scorecard.brandedRetrievabilityPct,
+      brandedPct: brandedPctOrNull(scorecard),
       categoryWinPct: scorecard.categoryRecommendationWinPct,
       ownedCitationPct: scorecard.ownedCitationRatePct,
       topCompetitor: scorecard.topCompetitors[0] || null,
@@ -201,7 +202,7 @@ export function buildNarrativePrompt(d: ExecReportData): string {
   const comp = d.headline.topCompetitor;
   const facts = [
     `Brand: ${d.brand} (${d.domain})`,
-    `Branded retrievability (found when asked by name): ${d.headline.brandedPct}%`,
+    `Branded retrievability (found when asked by name): ${d.headline.brandedPct === null ? NOT_MEASURED_THIS_SWEEP : `${d.headline.brandedPct}%`}`,
     `Category recommendation win (unbranded buyer questions): ${d.headline.categoryWinPct}%`,
     `Owned citation rate: ${d.headline.ownedCitationPct === null ? 'n/a' : d.headline.ownedCitationPct + '%'}`,
     comp ? `Most-cited-instead competitor: ${comp.name} (${comp.count}×)` : 'No single dominant competitor',
@@ -250,10 +251,10 @@ export function defaultNarrative(d: ExecReportData): ExecNarrative {
     : '';
   return {
     subject: `How AI answer engines describe ${d.brand} to your buyers`,
-    headlineFinding: `When buyers ask for ${d.brand} by name, AI finds it ${d.headline.brandedPct}% of the time. But on unbranded buyer questions, AI recommends ${d.brand} ${win}% of the time${comp ? `; ${comp.name} is named instead most often (${comp.count}×)` : ''}.`,
+    headlineFinding: `${d.headline.brandedPct === null ? `On unbranded buyer questions, AI recommends ${d.brand} ${win}% of the time` : `When buyers ask for ${d.brand} by name, AI finds it ${d.headline.brandedPct}% of the time. But on unbranded buyer questions, AI recommends ${d.brand} ${win}% of the time`}${comp ? `; ${comp.name} is named instead most often (${comp.count}×)` : ''}.`,
     whyThisMatters: `Buyers increasingly ask AI assistants "what's the best tool for X" instead of searching. If the answer never names you, the buyer never learns you exist — and you never see the lost opportunity.`,
     findings: [
-      `Good news: AI reliably identifies ${d.brand} when asked by name (${d.headline.brandedPct}% branded retrievability).`,
+      d.headline.brandedPct === null ? `Found when asked by name: ${NOT_MEASURED_THIS_SWEEP}.` : `Good news: AI reliably identifies ${d.brand} when asked by name (${d.headline.brandedPct}% branded retrievability).`,
       `The gap that costs sales: on category questions, AI recommends ${d.brand} ${win}% of the time${comp ? ` — ${comp.name} wins those answers most often (${comp.count}×)` : ''}.${segClause}`,
       d.headline.ownedCitationPct === null ? `Your own site was not cited in these answers.` : `When ${d.brand} is mentioned, your own site is the cited source ${d.headline.ownedCitationPct}% of the time.`,
       d.headline.entityCollisions.length ? `Engines confuse ${d.brand} with: ${d.headline.entityCollisions.join(', ')} — a name/acronym collision that needs explicit disambiguation.` : `No entity-linking collisions were detected.`,
@@ -297,7 +298,7 @@ function renderExecReportRaw(d: ExecReportData, narrative: ExecNarrative, varian
   out.push('');
   out.push('| What we measured | Result |');
   out.push('| --- | --- |');
-  out.push(`| Found when asked by name | ${scoreCell(sc.brandedRetrievabilityPct, sc.brandedRuns)} |`);
+  out.push(`| Found when asked by name | ${sc.brandedRuns ? scoreCell(sc.brandedRetrievabilityPct, sc.brandedRuns) : NOT_MEASURED_THIS_SWEEP} |`);
   if (d.accuracy) out.push(`| Described accurately when named | ${d.accuracy.pct === null ? '—' : `${d.accuracy.pct}% (${d.accuracy.accurate} of ${d.accuracy.named})`} |`);
   out.push(`| Recommended to new buyers (category win) | ${scoreCell(sc.categoryRecommendationWinPct, sc.categoryRuns)} |`);
   out.push(`| Your own site cited | ${scoreCell(sc.ownedCitationRatePct, sc.ownedCitationN)} |`);
@@ -422,7 +423,7 @@ export function buildOutreachEmail(d: ExecReportData, narrative: ExecNarrative, 
     // PLACEHOLDER prose — final wording comes in the template session.
     `I ran a quick, no-strings AI-visibility check on ${d.domain} — what ChatGPT, Claude, Perplexity, and Gemini actually tell buyers about you. A couple of things stood out:`,
     ``,
-    `• When someone asks for you by name, AI finds you ${d.headline.brandedPct}% of the time.`,
+    d.headline.brandedPct === null ? `• Found when asked by name: ${NOT_MEASURED_THIS_SWEEP}.` : `• When someone asks for you by name, AI finds you ${d.headline.brandedPct}% of the time.`,
     `• On unbranded "best tool for…" questions, AI recommends you ${d.headline.categoryWinPct}% of the time${comp ? ` — ${comp.name} tends to get named instead` : ''}.`,
     d.headline.entityCollisions.length ? `• Engines sometimes confuse you with: ${d.headline.entityCollisions.slice(0, 3).join(', ')}.` : ``,
     ``,
