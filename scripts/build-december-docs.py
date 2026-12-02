@@ -102,13 +102,13 @@ R.save(f'{OUT}/December-2026-Results.docx')
 
 # ------------------------------------------------------------------ b. Distribution pack
 li_post = ("December's measurement for AEO Analyzers is in, and I am publishing it as I have every month since August.\n\n"
-           f"Asked about us by name, the AI engines found us {f_dec} times out of 40. Asked which tools to consider in our category, they recommended us {rec_dec} times out of {len(dc)}. That second number has been zero for five months.\n\n"
-           "It is not for lack of the usual work. Since October 15th I created Wikidata items for the product and the company, listed the product on AlternativeTo and SourceForge and the company on Crunchbase, claimed our G2 profile, created a LinkedIn company page, asked four curated GitHub lists to add us, and published a press release. "
-           "None of those pages is among the 40 pages the engines read most for our category questions, and none of the 200 category answers cited one. "
-           "They do show up when an engine is asked who we are: 10 of the 40 by-name answers cited our SourceForge or G2 page.\n\n"
-           "So no further directory listings. Before you spend the hours, see which sites the engines read for your questions. That is the question AEO Analyzers answers.\n\n"
-           f"The full post, with every count: {POST}\n\n"
-           f"The ledger, with the stored answers behind each month: {SITE}/evidence")
+           "Asked about us by name, the AI engines found us 36 times out of 40. Asked which tools to consider in our category, they recommended us 0 times out of 200. That second number has been zero for five months.\n\n"
+           "It is not for lack of the usual work. Between October and December I created Wikidata items for the product and the company, listed the product on AlternativeTo and SourceForge, put the company on Crunchbase, claimed the G2 profile, created a LinkedIn company page, requested four GitHub list additions and published a press release. Each was done by hand and took an hour or two or more.\n\n"
+           "The stored answers show where those listings appear. When an engine is asked who we are, they show up: 10 of December's 40 by-name answers cited our SourceForge or G2 page. When an engine is asked a category question, they do not. None of them is among the 40 pages read most for our ten questions.\n\n"
+           "One thing did move. On six narrower questions, recommendations went from 4 to 14 of 120 after we published one answer page.\n\n"
+           "That is what I would want to know before spending the hours, and it is what the product shows a customer: which sites the engines read for your questions, with every answer kept so you can check it.\n\n"
+           "https://aeoanalyzers.com/blog/december-2026-ledger")
+# Founder's final text, December 1, 2026, used word for word.
 
 assert f_dec == 36 and len(dc) == 200
 post_text_src = open('public/blog/december-2026-ledger/index.html', encoding='utf-8').read()
@@ -132,14 +132,13 @@ head(P, '1. LinkedIn post (copy and paste)')
 for chunk in li_post.split('\n\n'): para(P, chunk, size=10.5)
 para(P, f'Image: {OG_FILE} (the share card, 1200 by 630, also live at {OG}). Alt text: Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name {pct(f_dec, 40)}% (N=40); recommended in 0 of 200 category answers.', size=9)
 head(P, '1b. X post (X counts the link as 23 characters; limit 280)')
-x_post = (f"December, by name: AI engines found AEO Analyzers {f_dec} times out of 40. Asked which tools to consider in our category: {rec_dec} out of {len(dc)}, "
-          f"zero for five months. Our listings show up when engines are asked who we are. They have not led to a recommendation. {POST}")
+x_post = ("December's AEO Analyzers measurement: found by name 36 of 40, recommended in our category 0 of 200. I did the listings by hand, Wikidata to G2. "
+          "They appear when an engine is asked who we are, not when it is asked a category question.\nhttps://aeoanalyzers.com/blog/december-2026-ledger")
 assert len(x_post) - len(POST) + 23 <= 280
 para(P, x_post, size=10.5)
 para(P, f'Image: {OG_FILE}. Post one hour or more after LinkedIn.', size=9)
 head(P, '1c. Bluesky post (limit 300 characters)')
-bs_post = (f"December for AEO Analyzers: found by name {f_dec} times out of 40, recommended in our category {rec_dec} out of {len(dc)}, zero for five months. "
-           f"Our listings show up when engines are asked who we are, not when buyers ask what to use. {POST}")
+bs_post = x_post  # founder's final text: the same copy for X and Bluesky
 assert len(bs_post) <= 300
 para(P, bs_post, size=10.5)
 para(P, f'Image: {OG_FILE}, with the alt text from the LinkedIn post.', size=9)
