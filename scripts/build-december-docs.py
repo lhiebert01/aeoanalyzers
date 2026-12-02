@@ -125,6 +125,18 @@ para(P, f'Post: {POST} (published December 1, 2026). Every figure below is on /e
 head(P, '1. LinkedIn post (copy and paste)')
 for chunk in li_post.split('\n\n'): para(P, chunk, size=10.5)
 para(P, f'Image: {OG_FILE} (the share card, 1200 by 630, also live at {OG}). Alt text: Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name {pct(f_dec, 40)}% (N=40); recommended in 0 of 200 category answers.', size=9)
+head(P, '1b. X post (219 of 280 characters; X counts the link as 23)')
+x_post = (f"Our December ledger: found by name in {pct(f_dec, 40)}% of 40 answers, up from {pct(f_nov, 40)}% in November. "
+          f"Recommended to buyers: {rec_dec} of {len(dc)} category answers, the same as every month since August. One month is one reading. {POST}")
+assert len(x_post) - len(POST) + 23 <= 280
+para(P, x_post, size=10.5)
+para(P, f'Image: {OG_FILE}. Post one hour or more after LinkedIn.', size=9)
+head(P, '1c. Bluesky post (238 of 300 characters)')
+bs_post = (f"Our December ledger for AEO Analyzers: found by name in {pct(f_dec, 40)}% of 40 answers, up from {pct(f_nov, 40)}% in November. "
+           f"Recommended to buyers: {rec_dec} of {len(dc)} category answers, the same as every month since August. {POST}")
+assert len(bs_post) <= 300
+para(P, bs_post, size=10.5)
+para(P, f'Image: {OG_FILE}, with the alt text from the LinkedIn post.', size=9)
 head(P, '2. LinkedIn article version')
 para(P, 'Title: Found by name more often in December. Recommended to buyers: still zero.', size=10.5)
 para(P, canon, size=10.5)
@@ -143,7 +155,7 @@ para(P, canon, size=10.5)
 for l in article.split('\n'): para(P, l, size=10.5, after=2)
 head(P, '5. Which image goes with each')
 table(P, [['Channel', 'Image file (in this folder)', 'Live address'],
-          ['LinkedIn post', OG_FILE, OG], ['LinkedIn article cover', OG_FILE, OG], ['LinkedIn article, inline under "Found by name, engine by engine"', CHART_FILE, CHART],
+          ['LinkedIn post', OG_FILE, OG], ['X post', OG_FILE, OG], ['Bluesky post', OG_FILE, OG], ['LinkedIn article cover', OG_FILE, OG], ['LinkedIn article, inline under "Found by name, engine by engine"', CHART_FILE, CHART],
           ['Substack', OG_FILE, OG], ['Medium', OG_FILE, OG]])
 P.save(f'{OUT}/December-2026-Distribution-Pack.docx')
 
