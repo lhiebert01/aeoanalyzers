@@ -254,6 +254,27 @@ D1_HTML = f"""      <h2 class="posth2" id="differentiator-series">A second quest
       </div>
 """
 
+
+# ---- WO-AEO-DECEMBER-FINDING-002: every listing, dated from our Record (action_records, aeoanalyzers.com).
+LISTINGS = [
+ ('October 15th, 2026', 'Wikidata items created for the product and the company', 'https://www.wikidata.org/wiki/Q141739225'),
+ ('October 15th, 2026', 'AlternativeTo listing live', 'https://alternativeto.net/software/aeo-analyzers/'),
+ ('November 1st, 2026', 'Crunchbase profile live (PIGENAI LLC)', 'https://www.crunchbase.com/organization/pigenai-llc'),
+ ('November 1st, 2026', 'LinkedIn company page live (AEO Analyzers)', 'https://www.linkedin.com/company/aeoanalyzers/'),
+ ('November 1st, 2026', 'Listing requests to four curated GitHub lists (open)', 'https://github.com/tentenco/awesome-geo/pull/21'),
+ ('November 1st, 2026', 'SourceForge listing page created', 'https://sourceforge.net/software/product/AEO-Analyzers/'),
+ ('November 1st, 2026', 'G2 profile claimed', None),
+ ('December 1st, 2026', 'PIGENAI portfolio press release on EIN Presswire, naming AEO Analyzers', 'https://www.einpresswire.com/article/958918797/pigenai-presents-16-ai-applications-and-four-books-for-the-intelligence-era-with-live-product-demos'),
+]
+LISTINGS_HTML = """      <h2 class="posth2" id="listings">Listings, from our Record</h2>
+      <p>Every off-site listing we made, with its date. None of these pages is among the 40 pages the engines read most
+      for our category questions in December, and none of the 200 December category answers cited one of them.
+      What they did and did not do is in <a class="ilink" href="/blog/december-2026-ledger">the December post</a>.</p>
+      <ul class="lessons">
+""" + '\n'.join(f'        <li><b>{d}</b><span>' + (f'<a class="ilink" href="{_h.escape(u)}" rel="nofollow">{t}</a>' if u else t) + '</span></li>' for d, t, u in LISTINGS) + """
+      </ul>
+"""
+
 LATEST = MONTHS[-1]
 CARDS = f"""    <div class="score" aria-label="Latest measurement: {LATEST['month']}, {total} stored answers across four answer engines">
       <div class="tile good"><div class="lab">Found by name</div><div class="num">{lb}%</div><div class="note">N={ln} &middot; {nb}% in November, {ob}% in October, {sb}% in September, {ab}% in August</div></div>
@@ -432,6 +453,7 @@ PAGE = f"""<!doctype html>
       checks have not changed.</p>
 
 {D1_HTML}
+{LISTINGS_HTML}
       <h2 class="posth2" id="panel-test-2026-10-13">One more run, 13 October 2026: four engines, then five</h2>
       <p>On 13 October 2026 we asked the same pinned questions again, five runs each, and added Grok as a
       fifth engine. This is a test of the engine panel, not a monthly point in the ledger above: the

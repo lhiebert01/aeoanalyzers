@@ -87,7 +87,9 @@ table(R, [['Figure', 'December 1, 2026', 'November 1, 2026'],
           ['Recommended to buyers', f'{rec_dec} of {len(dc)}', f'{rec_nov} of {len(nc)}'],
           ['Source coverage (named on recurring pages)', f"{sc_d['named']} of {sc_d['recurringPages']} ({sc_d['couldNotRead']} could not be read)", f"{sc_n['named']} of {sc_n['recurringPages']} ({sc_n['couldNotRead']} could not be read)"]] +
          [[f'Found by name, {e}', f'{d} of 10', f'{n} of 10'] for e, d, n in per_engine])
-para(R, 'Per question, recommended to buyers (December, November): ' + '; '.join(f'"{q}" {h} of {n} ({p} of {n})' for q, h, n, p in perq) + '. The two questions with answer-first pages published in November are the fourth and fifth; none of their 40 December answers cited one of our pages.', size=8.5)
+assert all(h == 0 and p == 0 and n == 20 for _, h, n, p in perq) and len(perq) == 10
+para(R, 'Per question, recommended to buyers: 0 of 20 on each of the ten category questions, in December and in November. That includes the two with answer-first pages published in November ("how to monitor if my brand appears in ChatGPT and Claude responses" and "how to track and analyze brand mentions across AI answer engines"); none of their 40 December answers cited one of our pages.', size=9)
+para(R, 'What the listings did: none of our listing pages (Wikidata, AlternativeTo, SourceForge, Crunchbase, G2, LinkedIn, the four GitHub list requests, the December 1 release) is among the 40 pages the engines read most for the category questions, and 0 of 200 category answers cited one. By name, 10 of 40 answers (all Perplexity) cited our SourceForge or G2 page. G2 category pages were cited in 11 of 200 category answers. Decision: no further directory listings; complete the G2 profile.', size=9.5)
 para(R, f'Differentiator series d1 (separate, never pooled): November 1, {d1n[0]} of {d1n[1]} ({where_txt(d1n[2])}); December 1, {d1d[0]} of {d1d[1]} ({where_txt(d1d[2])}). No run between.', size=9.5)
 head(R, 'Listings')
 para(R, 'Four GitHub list pull requests (amplifying-ai #212, tentenco #21, elmohq #14, luka2chat #104): open since November 1, no comments. SourceForge: page created November 1 by SourceForge (email from Slashdot Media); claiming it is not yet confirmed. Slashdot: no separate page confirmed. G2: claim approved November 1; profile to complete. AlternativeTo, Crunchbase, LinkedIn page and Wikidata: live since October and November. The directories refuse automated page checks, so this status comes from your email and the Record.', size=9.5)
@@ -99,12 +101,17 @@ para(R, 'ACTION (your sign-in): 1. Open https://www.bing.com/webmasters and sign
 R.save(f'{OUT}/December-2026-Results.docx')
 
 # ------------------------------------------------------------------ b. Distribution pack
-li_post = (f"Our December numbers are in. Every month we ask four AI answer engines the same twelve questions about AEO Analyzers, five times each with web search on, and publish what they say.\n\n"
-           f"Recommended to buyers did not move: 0 of 200 category answers, the same as every month since August.\n\n"
-           f"Found by name did move: {pct(f_dec, 40)}% of 40 answers, up from {pct(f_nov, 40)}% of 40 in November. ChatGPT returned our site {per_engine[0][1]} times in 10, against {per_engine[0][2]} in 10 a month ago. One month is one reading.\n\n"
-           f"The pages engines read for our category questions still do not name us: 0 of 40, the same as November. That is where the work is this month.\n\n"
-           f"The full post, with every figure and its count: {POST}\n\n"
-           f"The ledger, with the stored answers behind each month: {SITE}/evidence")
+GIVEN = ("December's measurement for AEO Analyzers is in, and I am publishing it as I have every month since August.\n\n"
+         "Asked about us by name, the AI engines found us 36 times out of 40. Asked which tools to consider in our category, they recommended us 0 times out of 200. That second number has been zero for five months.\n\n"
+         "It is not for lack of the usual work. I created the Wikidata item, listed the product on AlternativeTo,")
+DRAFT_END = (" listed it on SourceForge, claimed our G2 profile, put the company on Crunchbase, created a LinkedIn company page, asked four curated GitHub lists to add us, and published a press release. "
+             "None of those pages is among the 40 pages the engines read most for our category questions, and none of the 200 category answers cited one. "
+             "They do show up when an engine is asked who we are.\n\n"
+             "So I am not adding more directory listings. Before you spend the hours, see which sites the engines read for your questions. That is what AEO Analyzers measures.\n\n"
+             f"The full post, with every count: {POST}\n\n"
+             f"The ledger, with the stored answers behind each month: {SITE}/evidence")
+li_post = GIVEN + DRAFT_END
+assert f_dec == 36 and len(dc) == 200
 post_text_src = open('public/blog/december-2026-ledger/index.html', encoding='utf-8').read()
 body = re.search(r'<div class="postbody">([\s\S]*?)</div>\s*<p class="samplenote"', post_text_src).group(1)
 body = re.sub(r'<!--wo016:[\s\S]*?<!--/wo016:[a-z0-9-]+-->', '', body)
@@ -123,17 +130,18 @@ P = new_doc()
 para(P, 'AEO Analyzers: December 2026 distribution pack', bold=True, size=15, after=2)
 para(P, f'Post: {POST} (published December 1, 2026). Every figure below is on /evidence. No prices, no exclamation points, no dashes, bare links with no tracking.', size=9.5)
 head(P, '1. LinkedIn post (copy and paste)')
+para(P, 'Your text as sent, word for word, through "listed the product on AlternativeTo,". The message was cut off there, so everything after it is a DRAFT for you to replace with your own ending.', size=9)
 for chunk in li_post.split('\n\n'): para(P, chunk, size=10.5)
 para(P, f'Image: {OG_FILE} (the share card, 1200 by 630, also live at {OG}). Alt text: Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name {pct(f_dec, 40)}% (N=40); recommended in 0 of 200 category answers.', size=9)
-head(P, '1b. X post (219 of 280 characters; X counts the link as 23)')
-x_post = (f"Our December ledger: found by name in {pct(f_dec, 40)}% of 40 answers, up from {pct(f_nov, 40)}% in November. "
-          f"Recommended to buyers: {rec_dec} of {len(dc)} category answers, the same as every month since August. One month is one reading. {POST}")
+head(P, '1b. X post (X counts the link as 23 characters; limit 280)')
+x_post = (f"December, by name: AI engines found AEO Analyzers {f_dec} times out of 40. Asked which tools to consider in our category: {rec_dec} out of {len(dc)}, "
+          f"zero for five months. Our listings show up when engines are asked who we are. They have not led to a recommendation. {POST}")
 assert len(x_post) - len(POST) + 23 <= 280
 para(P, x_post, size=10.5)
 para(P, f'Image: {OG_FILE}. Post one hour or more after LinkedIn.', size=9)
-head(P, '1c. Bluesky post (238 of 300 characters)')
-bs_post = (f"Our December ledger for AEO Analyzers: found by name in {pct(f_dec, 40)}% of 40 answers, up from {pct(f_nov, 40)}% in November. "
-           f"Recommended to buyers: {rec_dec} of {len(dc)} category answers, the same as every month since August. {POST}")
+head(P, '1c. Bluesky post (limit 300 characters)')
+bs_post = (f"December for AEO Analyzers: found by name {f_dec} times out of 40, recommended in our category {rec_dec} out of {len(dc)}, zero for five months. "
+           f"Our listings show up when engines are asked who we are, not when buyers ask what to use. {POST}")
 assert len(bs_post) <= 300
 para(P, bs_post, size=10.5)
 para(P, f'Image: {OG_FILE}, with the alt text from the LinkedIn post.', size=9)

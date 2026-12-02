@@ -69,6 +69,16 @@ hosts_dec, hosts_nov = hosts(dec_c), hosts(nov_c)
 assert (hosts_dec, hosts_nov) == (275, 256)
 panel_tools_dec = sum(1 for r in dec_c if r.get('citedCompetitors'))
 assert panel_tools_dec == 158
+
+# WO-AEO-DECEMBER-FINDING-002: what the listings did. Our own listing pages, from the Record.
+OUR_LISTINGS = re.compile(r"sourceforge\.net/software/(product|compare)/AEO-Analyzers|g2\.com/(sellers/pigenai|products/aeo-analyzers)|alternativeto\.net/software/aeo-analyzers|wikidata\.org/wiki/Q14173|crunchbase\.com/organization/pigenai|linkedin\.com/company/aeoanalyzers|einpresswire\.com/article/958918797|github\.com/(amplifying-ai|tentenco|elmohq|luka2chat)/", re.I)
+cat_cites_listing = sum(1 for r in dec_c if any(OUR_LISTINGS.search(s) for s in r.get('sources') or []))
+rec_rows_listing = [r['url'] for r in sc_dec['rows'] if OUR_LISTINGS.search(r['url'])]
+by_cites_listing = [r for r in dec_b if any(OUR_LISTINGS.search(s) for s in r.get('sources') or [])]
+assert (cat_cites_listing, rec_rows_listing, len(by_cites_listing)) == (0, [], 10), (cat_cites_listing, rec_rows_listing, len(by_cites_listing))
+assert {r['engine'] for r in by_cites_listing} == {'perplexity'}
+g2_cat = sum(1 for r in dec_c if any('g2.com/categories/' in s for s in r.get('sources') or []))
+assert g2_cat == 11, g2_cat
 # Differentiator series d1
 def d1(f):
     rs = runs(f, 'category')
@@ -113,7 +123,7 @@ BODY = f"""    <div class="posteyebrow">AEO Analyzers &middot; The Honest-Zero l
     <h1 class="posttitle">{esc(TITLE)}</h1>
     <div class="postbody">
       <p class="postlead">{lead}</p>
-      <p class="postmeta">Lindsay Hiebert, PIGENAI LLC &middot; December 1, 2026 &middot; 4-minute read</p>
+      <p class="postmeta">Lindsay Hiebert, PIGENAI LLC &middot; December 1, 2026 &middot; 5-minute read</p>
       <div class="stattiles"><div class="stat"><span class="v">{by_month[-1][1]}%</span><span class="k">found by name, December ({dec_found} of 40)</span></div><div class="stat"><span class="v">0 of {total_cat:,}</span><span class="k">recommended to category buyers, August to December</span></div><div class="stat"><span class="v">0 of {sc_dec['recurringPages']}</span><span class="k">most-read category pages that name us</span></div></div>
       <h2 class="posth2">Found by name, engine by engine</h2>
       <p>Every month we ask four AI answer engines the same twelve questions about our own product, five times each, with web search on, and keep every answer. Two questions use our name. On those two, the engines returned our site in {by_month[0][1]}% of answers in {by_month[0][0]} (restated; the ledger explains why), then {', '.join(f'{p}% in {m}' for m, p, *_ in by_month[1:])}, 40 answers each month.</p>
@@ -125,6 +135,11 @@ BODY = f"""    <div class="posteyebrow">AEO Analyzers &middot; The Honest-Zero l
       <h2 class="posth2">Where a recommendation comes from</h2>
       <p>An engine answering a category question searches, reads a handful of pages and builds its answer from them. So again this month we fetched the {sc_dec['recurringPages']} pages the engines read most often for our category questions and checked each one for our name. None of the {sc_dec['recurringPages']} names us, the same as November&rsquo;s 0 of {sc_nov['recurringPages']}. Two could not be read this month, against four in November.</p>
       <p>The engines drew on {hosts_dec} distinct sites across the 200 category answers, against {hosts_nov} in November. The engines name other tools often. At least one of the three tools in the panel&rsquo;s own comparison questions appears in {panel_tools_dec} of the 200 answers.</p>
+      <h2 class="posth2">What the listings did, and what they did not</h2>
+      <p>Between October 15th and December 1st, 2026 we did the off-site work commonly recommended for a new product. We created Wikidata items for the product and the company, listed the product on AlternativeTo and SourceForge and the company on Crunchbase, claimed a G2 profile, created a LinkedIn company page, asked four curated GitHub lists to add us, and published a press release that names the product. Each listing was done by hand.</p>
+      <p>Here is what we can measure. None of those listing pages is among the {sc_dec['recurringPages']} pages the engines read most for our ten category questions, none of the 200 category answers cited one of them, and none of the 200 category answers recommended us. The count is 0 of {total_cat:,} since August.</p>
+      <p>The same listings do show up on a different question. Asked about AEO Analyzers by name, the engines found us {dec_found} of 40 times in December, and {len(by_cites_listing)} of those 40 answers, all from Perplexity, cited our SourceForge or G2 page as a source. In our data, listings show up when an engine is asked who we are. They have not led an engine to recommend us.</p>
+      <p>We are publishing this because it is the question the product answers for a customer: before you spend the hours, see which sites the engines read for your questions.</p>
       <h2 class="posth2">The second question set</h2>
       <p>Since November 1st, 2026 we also ask a separate set of six questions built around what this product does differently. It is reported on its own and never mixed into the figures above.</p>
       {d1_html}
@@ -138,8 +153,8 @@ BODY = f"""    <div class="posteyebrow">AEO Analyzers &middot; The Honest-Zero l
       </ul>
       <p>Dates show timing, not cause.</p>
       <h2 class="posth2">Where the work is in December</h2>
-      <p>The recommendation column depends on the pages engines read for category questions, so the work stays there: the four listing requests to curated GitHub tool lists, which are open; the SourceForge page, which is ready to claim and complete; and the G2 profile, which is ready to complete. On the found-by-name side, the next step is verifying the site in Bing Webmaster Tools, which reports which of our pages Bing has indexed.</p>
-      <p>The January measurement uses the same twelve questions, the same four engines and the same five runs. Every month so far, with the stored answers behind each figure, is on <a class="ilink" href="/evidence">the ledger</a>.</p>
+      <p>No further directory listings will be added. The G2 profile will be completed, because review-site category pages are among the pages the engines read: G2&rsquo;s category pages were cited in {g2_cat} of December&rsquo;s 200 category answers.</p>
+      <p>The same twelve questions run again in January, on the same four engines, five runs each. Every month so far, with the stored answers behind each figure, is on <a class="ilink" href="/evidence">the ledger</a>.</p>
     </div>
     <p class="samplenote"><em>AEO Analyzers (aeoanalyzers.com) was created and is solely maintained by Lindsay Hiebert, founder of PIGENAI LLC. It is unaffiliated with any similarly named browser extension, plugin, or tool.</em></p>
 """

@@ -305,6 +305,18 @@ describe('October 2026 row', () => {
     expect(ledger).toContain(`<div class="num">${brandedPct('aeoanalyzers-2026-12-01.json').pct}%</div>`);
     expect(ledger).toContain('id="differentiator-series"');
   });
+  it('the listings finding is stated only as far as the stored answers support it', () => {
+    const post = readFileSync(root('public/blog/december-2026-ledger/index.html'), 'utf8');
+    expect(post).toContain('What the listings did, and what they did not');
+    expect(post).toContain('The count is 0 of 1,000 since August.');
+    const DEC = load('aeoanalyzers-2026-12-01.json');
+    const ours = /sourceforge\.net\/software\/(product|compare)\/AEO-Analyzers|g2\.com\/(sellers\/pigenai|products\/aeo-analyzers)|alternativeto\.net\/software\/aeo-analyzers|wikidata\.org\/wiki\/Q14173|crunchbase\.com\/organization\/pigenai|linkedin\.com\/company\/aeoanalyzers/i;
+    const cat = DEC.runs.filter((r: any) => r.queryType === 'category');
+    expect(cat.filter((r: any) => (r.sources || []).some((u: string) => ours.test(u)))).toHaveLength(0);
+    expect(DEC.sourceCoverage.rows.filter((r: any) => ours.test(r.url))).toHaveLength(0);
+    for (const d of ['October 15th, 2026', 'November 1st, 2026', 'December 1st, 2026']) expect(ledger).toContain(`<b>${d}</b>`);
+    expect(ledger).toContain('id="listings"');
+  });
   it('no committed baseline carries a cost figure (the repo is public)', () => {
     const { readdirSync } = require('node:fs') as typeof import('node:fs');
     for (const f of readdirSync(root('docs/baselines')).filter((x: string) => x.endsWith('.json'))) {
