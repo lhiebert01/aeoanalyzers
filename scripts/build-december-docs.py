@@ -105,10 +105,10 @@ li_post = ("December's measurement for AEO Analyzers is in, and I am publishing 
            "Asked about us by name, the AI engines found us 36 times out of 40. Asked which tools to consider in our category, they recommended us 0 times out of 200. That second number has been zero for five months.\n\n"
            "It is not for lack of the usual work. Between October and December I created Wikidata items for the product and the company, listed the product on AlternativeTo and SourceForge, put the company on Crunchbase, claimed the G2 profile, created a LinkedIn company page, requested four GitHub list additions and published a press release. Each was done by hand and took an hour or two or more.\n\n"
            "The stored answers show where those listings appear. When an engine is asked who we are, they show up: 10 of December's 40 by-name answers cited our SourceForge or G2 page. When an engine is asked a category question, they do not. None of them is among the 40 pages read most for our ten questions.\n\n"
-           "One thing did move. On six narrower questions, recommendations went from 4 to 14 of 120 after we published one answer page.\n\n"
+           "One thing did move. On six narrower questions, recommendations went from 4 of 120 in November to 14 of 120 in December. Ten of those came from Perplexity, which cited our home page and an answer page we published on November 1.\n\n"
            "That is what I would want to know before spending the hours, and it is what the product shows a customer: which sites the engines read for your questions, with every answer kept so you can check it.\n\n"
            "https://aeoanalyzers.com/blog/december-2026-ledger")
-# Founder's final text, December 1, 2026, used word for word.
+# Founder's final text, December 1, 2026, used word for word; one paragraph corrected by the founder on December 2, 2026.
 
 assert f_dec == 36 and len(dc) == 200
 post_text_src = open('public/blog/december-2026-ledger/index.html', encoding='utf-8').read()
