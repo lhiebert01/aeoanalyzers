@@ -1,0 +1,44 @@
+EIN Release 3: AEO Analyzers. FINAL. Tuesday, December 8, 2026, 09:00 am Eastern.
+The agent gave GREEN LIGHT on November 26. This folder is everything you upload. Nothing else is needed.
+
+FILES
+1-EIN-Form-Copy-Paste.docx      Every EIN field: headline, summary, quote, keyword links,
+                                image names, captions and alt text, industries, countries.
+2-EIN-Body-Text.txt             Paste into the EIN body box.
+3-Image-1-Primary-Hero.png      EIN image 1 (primary).
+4-Image-2-Score-and-Sweep.png   EIN image 2.
+5-Image-3-Workflow.png          EIN image 3.
+6-YouTube-Thumbnail.png         Thumbnail for the YouTube video.
+7-LinkedIn-Card.png             Image for the LinkedIn post on December 8.
+
+VIDEO (paste into the EIN video field)
+https://youtu.be/yTujm_lTNJE
+
+PAGES ALREADY LIVE ON THE WEBSITE
+Release post:   https://aeoanalyzers.com/blog/aeo-analyzers-five-engines
+Founder post:   https://aeoanalyzers.com/blog/being-found-is-not-being-recommended
+Press page:     https://aeoanalyzers.com/press
+Example page:   https://aeoanalyzers.com/citation-sweep-example
+
+QA TEST BEFORE YOU SUBMIT (about ten minutes)
+Use a private browser window so you are signed out.
+1. Open https://aeoanalyzers.com. The page loads, and the footer shows PIGENAI LLC with Privacy, Terms and Contact links.
+2. On the home page, click play on the video. The new video plays. It opens with "When a buyer asks an AI assistant".
+3. Open the release post. The headline reads "AEO Analyzers Expands AI Visibility Measurement to Five Answer Engines". The video plays. A "Video transcript" section is at the bottom.
+4. Open the founder post. It loads and the video plays.
+5. Open the press page. The release, the video, the image downloads and five screenshots are there. No screenshot shows a cost.
+6. Open the example page. No price appears in the answer shown.
+7. Click the three links used in the release: https://aeoanalyzers.com , https://aeoanalyzers.com/aeo-checker , https://pigenai.com/ai-demo/ . Each one loads.
+8. On https://aeoanalyzers.com/aeo-checker enter any website and confirm a score comes back.
+9. Search the home page (Ctrl+F) for "90" and for "authority". Neither appears.
+10. Open https://youtu.be/yTujm_lTNJE. Title, description, thumbnail and captions are set.
+
+QA TEST INSIDE EIN BEFORE YOU CLICK SUBMIT
+1. Preview shows three images, each with its caption.
+2. The three keyword links are clickable and go to the right pages.
+3. The video plays in the preview.
+4. The date reads December 8, 2026, 09:00 am Eastern.
+5. The company block does not show your home address or phone, and the LinkedIn link is not the SanctumShield page.
+
+AFTER EIN APPROVES
+Send the official EIN link to the AEO Analyzers agent so it can add it to the press page.
