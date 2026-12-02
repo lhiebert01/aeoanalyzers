@@ -47,5 +47,26 @@
   "sweepId": "baseline:aeoanalyzers-d1-2026-12-01.json",
   "metric": "categoryRecommendationWinPct",
   "statedN": 120
+ },
+ {
+  "location": "/blog/december-2026-ledger listings section: 0 of 1,000 since August (August 0 of 200)",
+  "rendered": "0",
+  "sweepId": "baseline:aeoanalyzers-SERIES-ANCHOR-2026-08-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 200
+ },
+ {
+  "location": "/blog/december-2026-ledger listings section: 0 of 1,000 since August (September 0 of 200)",
+  "rendered": "0",
+  "sweepId": "baseline:aeoanalyzers-2026-09-01.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 200
+ },
+ {
+  "location": "/blog/december-2026-ledger listings section: 0 of 1,000 since August (October 0 of 200)",
+  "rendered": "0",
+  "sweepId": "baseline:aeoanalyzers-2026-10-08.json",
+  "metric": "categoryRecommendationWinPct",
+  "statedN": 200
  }
 ]

@@ -101,16 +101,15 @@ para(R, 'ACTION (your sign-in): 1. Open https://www.bing.com/webmasters and sign
 R.save(f'{OUT}/December-2026-Results.docx')
 
 # ------------------------------------------------------------------ b. Distribution pack
-GIVEN = ("December's measurement for AEO Analyzers is in, and I am publishing it as I have every month since August.\n\n"
-         "Asked about us by name, the AI engines found us 36 times out of 40. Asked which tools to consider in our category, they recommended us 0 times out of 200. That second number has been zero for five months.\n\n"
-         "It is not for lack of the usual work. I created the Wikidata item, listed the product on AlternativeTo,")
-DRAFT_END = (" listed it on SourceForge, claimed our G2 profile, put the company on Crunchbase, created a LinkedIn company page, asked four curated GitHub lists to add us, and published a press release. "
-             "None of those pages is among the 40 pages the engines read most for our category questions, and none of the 200 category answers cited one. "
-             "They do show up when an engine is asked who we are.\n\n"
-             "So I am not adding more directory listings. Before you spend the hours, see which sites the engines read for your questions. That is what AEO Analyzers measures.\n\n"
-             f"The full post, with every count: {POST}\n\n"
-             f"The ledger, with the stored answers behind each month: {SITE}/evidence")
-li_post = GIVEN + DRAFT_END
+li_post = ("December's measurement for AEO Analyzers is in, and I am publishing it as I have every month since August.\n\n"
+           f"Asked about us by name, the AI engines found us {f_dec} times out of 40. Asked which tools to consider in our category, they recommended us {rec_dec} times out of {len(dc)}. That second number has been zero for five months.\n\n"
+           "It is not for lack of the usual work. Since October 15th I created Wikidata items for the product and the company, listed the product on AlternativeTo and SourceForge and the company on Crunchbase, claimed our G2 profile, created a LinkedIn company page, asked four curated GitHub lists to add us, and published a press release. "
+           "None of those pages is among the 40 pages the engines read most for our category questions, and none of the 200 category answers cited one. "
+           "They do show up when an engine is asked who we are: 10 of the 40 by-name answers cited our SourceForge or G2 page.\n\n"
+           "So no further directory listings. Before you spend the hours, see which sites the engines read for your questions. That is the question AEO Analyzers answers.\n\n"
+           f"The full post, with every count: {POST}\n\n"
+           f"The ledger, with the stored answers behind each month: {SITE}/evidence")
+
 assert f_dec == 36 and len(dc) == 200
 post_text_src = open('public/blog/december-2026-ledger/index.html', encoding='utf-8').read()
 body = re.search(r'<div class="postbody">([\s\S]*?)</div>\s*<p class="samplenote"', post_text_src).group(1)
@@ -130,7 +129,6 @@ P = new_doc()
 para(P, 'AEO Analyzers: December 2026 distribution pack', bold=True, size=15, after=2)
 para(P, f'Post: {POST} (published December 1, 2026). Every figure below is on /evidence. No prices, no exclamation points, no dashes, bare links with no tracking.', size=9.5)
 head(P, '1. LinkedIn post (copy and paste)')
-para(P, 'Your text as sent, word for word, through "listed the product on AlternativeTo,". The message was cut off there, so everything after it is a DRAFT for you to replace with your own ending.', size=9)
 for chunk in li_post.split('\n\n'): para(P, chunk, size=10.5)
 para(P, f'Image: {OG_FILE} (the share card, 1200 by 630, also live at {OG}). Alt text: Found by name more often. Recommended: still zero. Two panels from our own December 2026 measurement: found by name {pct(f_dec, 40)}% (N=40); recommended in 0 of 200 category answers.', size=9)
 head(P, '1b. X post (X counts the link as 23 characters; limit 280)')
