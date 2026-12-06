@@ -1,0 +1,45 @@
+# IndexNow after each production deploy (WO-PORTFOLIO-SEARCH-CONSOLE-001).
+# Sends only URLs that are new or whose visible text changed since the last run; see
+# .github/indexnow/indexnow.mjs. The key file at the site root is public by design.
+name: IndexNow
+on:
+  deployment_status:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+jobs:
+  aeoanalyzers:
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore the last snapshot of page hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .indexnow-snapshot
+          id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=indexnow-snapshot-aeoanalyzers&per_page=1" --jq '.artifacts[0].id // empty')
+          if [ -n "$id" ]; then gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > snap.zip && unzip -o -q snap.zip -d .indexnow-snapshot; fi
+      - name: Send new and changed URLs to IndexNow
+        env:
+          INDEXNOW_SITES: 'aeoanalyzers.com=https://aeoanalyzers.com/sitemap.xml'
+          INDEXNOW_KEY_FILE: 'public/707847cc5de518c28a2d38b22ec73aef.txt'
+          INDEXNOW_BASELINE: '0'
+        run: node .github/indexnow/indexnow.mjs
+      - name: Keep the snapshot for the next deploy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexnow-snapshot-aeoanalyzers
+          path: .indexnow-snapshot/
+          include-hidden-files: true
+          retention-days: 90
+          overwrite: true
