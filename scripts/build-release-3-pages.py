@@ -35,6 +35,7 @@ DEMO_URL = "/citation-sweep-example"
 HEADLINE = "AEO Analyzers Expands AI Visibility Measurement to Five Answer Engines"
 SUMMARY = ("Website diagnostics identify improvements while Citation Sweeps record how AI engines describe, "
            "recommend and cite businesses in tested answers.")
+EIN_URL = "https://www.einpresswire.com/article/959296405/aeo-analyzers-expands-ai-visibility-measurement-to-five-answer-engines"
 DATELINE = "KANSAS CITY, MO, UNITED STATES, December 8, 2026."
 PAGE_CSS = """<style>
 .r3 .postbody h2{font-family:var(--serif);font-weight:600;font-size:24px;margin:34px 0 12px}
@@ -245,6 +246,7 @@ rel_body = f"""    <div class="posteyebrow">AEO Analyzers · Press release</div>
 {md_blocks(rest, rel_after)}
 <p class="jumpcue">Read the founder's note: <a href="{FOUNDER_URL}">Being Found Is Not the Same as Being Recommended</a>. See a real stored sweep: <a href="{DEMO_URL}">a Citation Sweep example, question by question</a>.</p>
 {transcript_block()}
+<p class="einlink">Also published on EIN Presswire: <a href="{EIN_URL}">{esc(HEADLINE)}</a>.</p>
     </div>"""
 rel_ld = [{"@context": "https://schema.org", "@type": "NewsArticle", "headline": HEADLINE, "description": SUMMARY,
            "datePublished": "2026-12-08", "dateModified": "2026-12-08", "author": PERSON, "publisher": ORG,
@@ -369,7 +371,7 @@ press_body = f"""    <div class="posteyebrow">AEO Analyzers</div>
 <h2 id="latest-release">Latest release</h2>
 <p><strong>December 8, 2026.</strong> <a href="{RELEASE_URL}">{esc(HEADLINE)}</a></p>
 <p>{esc(SUMMARY)}</p>
-<!-- r3:ein-link: add the EIN Presswire link here when the release is approved -->
+<p>Also published on EIN Presswire: <a href="{EIN_URL}">{esc(HEADLINE)}</a>.</p>
 <p>Also published: the founder's note, <a href="{FOUNDER_URL}">Being Found Is Not the Same as Being Recommended</a>, and <a href="{DEMO_URL}">a Citation Sweep example, question by question</a>.</p>
 {video_block()}
 <h2 id="about">About AEO Analyzers</h2>

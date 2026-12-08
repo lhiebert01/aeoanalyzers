@@ -4,7 +4,7 @@ Internal record. Nothing under `docs/` is served by aeoanalyzers.com: a request 
 
 ## As submitted
 
-Submitted to EIN Presswire on **November 26, 2026**. EIN status: **Under Review**, scheduled for **Tuesday, December 8, 2026, 09:00 am Eastern**.
+Submitted to EIN Presswire on **November 26, 2026**. Published by EIN Presswire on **Tuesday, December 8, 2026** (scheduled 09:00 am Eastern).
 
 The canonical record is the submitted package: `final-submitted/START-HERE-EIN-Release-3-AEO-Analyzers-FINAL.zip`, unpacked beside it in `final-submitted/EIN-Release-3-AEO-Analyzers-FINAL/`.
 
@@ -25,7 +25,7 @@ The canonical record is the submitted package: `final-submitted/START-HERE-EIN-R
 
 **Word-for-word check, December 2, 2026:** the live release post at https://aeoanalyzers.com/blog/aeo-analyzers-five-engines matches `2-EIN-Body-Text.txt` exactly, 569 words, quote marks included (the post adds the dateline "KANSAS CITY, MO, UNITED STATES, December 8, 2026.").
 
-**Still to come:** when EIN approves the release, its official link is added to the "Latest release" entry on /press (at the comment `r3:ein-link` in `scripts/build-release-3-pages.py`) and to the end of the release post as "Also published on EIN Presswire". Until then both stay as they are.
+**Published on EIN Presswire, December 8, 2026:** https://www.einpresswire.com/article/959296405/aeo-analyzers-expands-ai-visibility-measurement-to-five-answer-engines . The link is on the "Latest release" entry on /press and at the end of the release post as "Also published on EIN Presswire" (`EIN_URL` in `scripts/build-release-3-pages.py`).
 
 ## Work order and approval
 
