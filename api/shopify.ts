@@ -99,12 +99,18 @@ async function fetchStorePage(u: URL, password?: string): Promise<{ status: numb
       signal: AbortSignal.timeout(10_000),
     });
     mergeCookies(jar, r);
+    // Diagnostics without secrets: statuses, paths and cookie NAMES only.
+    console.log('[shopify] storefront login', JSON.stringify({
+      host: u.host, getStatus: g.status, getPath: new URL(g.url).pathname, tokenFound: !!token,
+      postStatus: r.status, location: (r.headers.get('location') || '').replace(/^https?:\/\/[^/]+/, ''), cookies: [...jar.keys()],
+    }));
   }
   if (jar.size) headers.Cookie = cookieHeader(jar);
   const r = await fetch(u.toString(), { headers, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
   const html = await r.text();
   const blocked = r.status === 403 && /Verifying your connection/i.test(html);
   const locked = !blocked && (/\/password\b/.test(new URL(r.url).pathname) || /name="authenticity_token"[\s\S]{0,400}name="password"/.test(html) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html));
+  if (password) console.log('[shopify] storefront page', JSON.stringify({ status: r.status, finalPath: new URL(r.url).pathname, locked, blocked }));
   return { status: r.status, html: html.slice(0, 2_000_000), locked, blocked };
 }
 
