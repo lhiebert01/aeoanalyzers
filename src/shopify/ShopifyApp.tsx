@@ -44,6 +44,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:280px;font-size:12px}
 .note{color:var(--muted);font-size:13px}
 .err{color:var(--bad);font-weight:600}
+.pwrow{display:flex;gap:8px;align-items:center}.pwrow input{flex:1}
 input[type=text],input[type=password],textarea{width:100%;font:inherit;padding:8px;border:1px solid #8a8a8a;border-radius:8px;color:var(--ink);background:#fff}
 label{font-weight:600;display:block;margin:8px 0 4px}
 details summary{cursor:pointer;font-weight:600}
@@ -171,6 +172,7 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
 }
 
 function Audit({ s, password, setPassword, onDone }: { s: Session; password: string; setPassword: (p: string) => void; onDone: () => void }) {
+  const [showPw, setShowPw] = useState(false);
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [need, setNeed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -213,8 +215,11 @@ function Audit({ s, password, setPassword, onDone }: { s: Session; password: str
         {need && (
           <div>
             <label htmlFor="pw">Storefront password</label>
-            <input id="pw" type="password" value={password} onChange={(ev) => setPassword(ev.target.value)} autoComplete="off" />
-            <p className="note">Your store is password protected (every development store is, and so are stores before launch). The password is sent with this audit only and is never stored. You can find it under Online Store, Preferences.</p>
+            <div className="pwrow">
+              <input id="pw" type={showPw ? 'text' : 'password'} value={password} onChange={(ev) => setPassword(ev.target.value)} autoComplete="off" spellCheck={false} />
+              <button type="button" className="btn secondary" aria-controls="pw" aria-pressed={showPw} onClick={() => setShowPw((v) => !v)}>{showPw ? 'Hide' : 'Show'}</button>
+            </div>
+            <p className="note">Your store is password protected (every development store is, and so are stores before launch). This is your Shopify storefront password, not an AEO Analyzers password. It is sent with this audit only and is never stored. You can see or change it in <a href="shopify://admin/online_store/preferences" target="_top">Online Store, Preferences</a>.</p>
           </div>
         )}
         <button className="btn" disabled={busy || left <= 0} onClick={run}>{busy ? 'Auditing…' : 'Run the audit'}</button>
