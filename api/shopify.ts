@@ -152,7 +152,7 @@ async function shopInfo(c: Ctx, info: any, password?: string): Promise<{ si: Sho
   const url = storeUrl(info);
   let homeHtml: string | null = null;
   try { const r = await fetchStorePage(new URL(url + '/'), password); homeHtml = r.locked ? null : r.html; } catch { homeHtml = null; }
-  return { si: { name: info.name, url, logoUrl: null, // The Admin API exposes no store logo; the block leaves it out rather than guess. sameAs: homeHtml ? socialLinks(homeHtml) : [] }, homeHtml };
+  return { si: { name: info.name, url, logoUrl: null /* the Admin API exposes no store logo, so the block leaves it out */, sameAs: homeHtml ? socialLinks(homeHtml) : [] }, homeHtml };
 }
 
 /** Build one block from the store's own data, server side, with the id of what it belongs to.
