@@ -37,7 +37,7 @@ const UA = 'Mozilla/5.0 (compatible; AEOAnalyzers/1.0; +https://aeoanalyzers.com
 interface Ctx { shop: string; userId: string | null; token: string; row: ShopRow; st: ShopStanding; sub: SubscriptionInfo | null }
 
 const SHOP_QUERY = `query {
-  shop { id name url primaryDomain { url host } currencyCode brand { logo { image { url } } } metafield(namespace: "$app:aeo", key: "organization") { id } }
+  shop { id name url primaryDomain { url host } currencyCode metafield(namespace: "$app:aeo", key: "organization") { id } }
   currentAppInstallation { id activeSubscriptions { id name status trialDays createdAt test } }
 }`;
 
@@ -152,7 +152,7 @@ async function shopInfo(c: Ctx, info: any, password?: string): Promise<{ si: Sho
   const url = storeUrl(info);
   let homeHtml: string | null = null;
   try { const r = await fetchStorePage(new URL(url + '/'), password); homeHtml = r.locked ? null : r.html; } catch { homeHtml = null; }
-  return { si: { name: info.name, url, logoUrl: info.brand?.logo?.image?.url || null, sameAs: homeHtml ? socialLinks(homeHtml) : [] }, homeHtml };
+  return { si: { name: info.name, url, logoUrl: null, // The Admin API exposes no store logo; the block leaves it out rather than guess. sameAs: homeHtml ? socialLinks(homeHtml) : [] }, homeHtml };
 }
 
 /** Build one block from the store's own data, server side, with the id of what it belongs to.
