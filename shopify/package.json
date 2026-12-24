@@ -1,0 +1,13 @@
+{
+  "name": "aeo-analyzers-shopify",
+  "private": true,
+  "description": "Shopify app configuration and theme app extension for AEO Analyzers. The CLI lives here only.",
+  "scripts": {
+    "shopify": "shopify",
+    "info": "shopify app info",
+    "deploy": "shopify app deploy"
+  },
+  "devDependencies": {
+    "@shopify/cli": "^5.2.9"
+  }
+}

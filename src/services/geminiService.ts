@@ -243,14 +243,20 @@ export function safeJsonParse(raw: string | null | undefined): any {
 // server returns raw model text; the tolerant safeJsonParse below normalizes any
 // per-provider formatting differences. Signature is unchanged so analyzeWebsite
 // and performCompetitiveDuel are untouched.
+// WO-AEO-SHOPIFY-001: the Shopify embedded app authenticates with the store's App Bridge session
+// token instead of a Supabase one, and names the page being audited. Unset on the web app.
+let llmAuth: null | (() => Promise<{ token: string; page?: string }>) = null;
+export function setLlmAuth(fn: typeof llmAuth): void { llmAuth = fn; }
+
 async function generateWithFallback(prompt: string, schema: any): Promise<string> {
   // Attach the Supabase session token (same source SweepDashboard uses) so the
   // server can recognize paid users and return the full response; free/guest
   // callers get the paid "fix" fields stripped server-side (api/llm-generate.ts).
-  const token = getAccessToken();
+  const alt = llmAuth ? await llmAuth() : null;
+  const token = alt ? alt.token : getAccessToken();
   const resp = await fetch('/api/llm-generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(alt?.page ? { 'X-AEO-Page': alt.page } : {}) },
     body: JSON.stringify({ prompt, schema }),
   });
   if (!resp.ok) {

@@ -13,6 +13,10 @@ export default defineConfig(({mode}) => {
     // (2026-07-24). All Gemini calls must go through the server-side api/
     // functions (api/_lib/engines.ts reads process.env server-side). The
     // browser must never hold the key. See docs/security-incidents/.
+    // WO-AEO-SHOPIFY-001: a second page, the Shopify embedded app (shopify.html, served at /shopify).
+    build: {
+      rollupOptions: { input: { main: path.resolve(__dirname, 'index.html'), shopify: path.resolve(__dirname, 'shopify.html') } },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

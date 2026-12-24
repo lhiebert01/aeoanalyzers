@@ -1,0 +1,27 @@
+{%- comment -%}
+  AEO Analyzers app embed (WO-AEO-SHOPIFY-001 Part B4).
+  Prints the structured data the store owner approved in the app, each block on its own page:
+  Organization on the home page, Product on its product page, FAQPage on its page.
+  The JSON is built by the app only from the store's own data and stored in app-owned metafields
+  ($app:aeo) as JSON text in which <, > and & are already escaped (\u003c and so on), so no
+  value from the store can close the script tag. Nothing is printed until the owner publishes a block and turns this embed on.
+  No script runs in the browser: this adds only <script type="application/ld+json"> data.
+{%- endcomment -%}
+{%- if request.page_type == 'index' -%}
+  {%- assign aeo_org = shop.metafields['$app:aeo'].organization.value -%}
+  {%- if aeo_org -%}<script type="application/ld+json" data-aeo-analyzers="organization">{{ aeo_org }}</script>{%- endif -%}
+{%- elsif request.page_type == 'product' and product -%}
+  {%- assign aeo_product = product.metafields['$app:aeo'].jsonld.value -%}
+  {%- if aeo_product -%}<script type="application/ld+json" data-aeo-analyzers="product">{{ aeo_product }}</script>{%- endif -%}
+{%- elsif request.page_type == 'page' and page -%}
+  {%- assign aeo_faq = page.metafields['$app:aeo'].faq.value -%}
+  {%- if aeo_faq -%}<script type="application/ld+json" data-aeo-analyzers="faq">{{ aeo_faq }}</script>{%- endif -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "AEO structured data",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}

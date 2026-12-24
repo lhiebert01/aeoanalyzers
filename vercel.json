@@ -26,13 +26,17 @@
       "destination": "/api/$1"
     },
     {
+      "source": "/shopify",
+      "destination": "/shopify.html"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
-      "source": "/:path+",
+      "source": "/((?!shopify).+)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -97,6 +101,23 @@
         {
           "key": "Content-Security-Policy",
           "value": "frame-ancestors 'self' https://einpresswire.com https://*.einpresswire.com"
+        }
+      ]
+    },
+    {
+      "source": "/shopify(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors https://admin.shopify.com https://*.myshopify.com"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
         }
       ]
     }

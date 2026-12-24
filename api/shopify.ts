@@ -1,0 +1,384 @@
+// WO-AEO-SHOPIFY-001 Parts B and C: the server for the Shopify embedded app.
+//
+// Every call carries the App Bridge session token (Authorization: Bearer). POST { action, ... }.
+//   session    first open and every reload: exchanges the session token for an expiring offline
+//              token (Shopify-managed installation), refreshes the store's name and plan, returns
+//              where the store stands and what it has used this period.
+//   products   the home page and top five product pages to audit (or more, up to the plan).
+//   page       fetches one of the store's OWN storefront pages for the audit (never another site).
+//   audit-save stores one page's AEO score and reasons.
+//   history    the audits, change log and citation checks so far.
+//   proposals  the structured data the store could publish, built from its own data, with what the
+//              theme already publishes.
+//   publish / unpublish   writes or removes one approved block (owner approval = this call).
+//   plans / subscribe     the two plans, and Shopify's approval page for one of them.
+//   check      a citation check, inside the plan's monthly cap.
+// Costs never leave this route (cost is never exported).
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import {
+  requireSession, offlineToken, adminGraphql, db, countSince, ShopifyHttpError, type ShopRow,
+} from './_lib/shopify.js';
+import {
+  standing, checkAllowance, periodStart, SHOP_PLANS, SUBSCRIPTION_NAME, TRIAL_DAYS,
+  type ShopStanding, type SubscriptionInfo, type PaidShopPlan,
+} from '../src/lib/shopifyPlans.js';
+import {
+  productJsonLd, organizationJsonLd, extractFaq, faqJsonLd, existingJsonLdTypes, socialLinks,
+  scriptSafeJson, type ShopifyProduct, type ShopInfo,
+} from '../src/lib/shopifyJsonLd.js';
+import { COST_SCALE } from '../src/lib/costEstimate.js';
+import { sweepCapUsd } from '../src/lib/sweepCaps.js';
+import runSweep from './run-sweep.js';
+
+export const config = { maxDuration: 300 };
+
+const UA = 'Mozilla/5.0 (compatible; AEOAnalyzers/1.0; +https://aeoanalyzers.com)';
+
+interface Ctx { shop: string; userId: string | null; token: string; row: ShopRow; st: ShopStanding; sub: SubscriptionInfo | null }
+
+const SHOP_QUERY = `query {
+  shop { id name url primaryDomain { url host } currencyCode brand { logo { image { url } } } metafield(namespace: "$app:aeo", key: "organization") { id } }
+  currentAppInstallation { id activeSubscriptions { id name status trialDays createdAt test } }
+}`;
+
+async function context(req: VercelRequest): Promise<Ctx & { info: any }> {
+  const { shop, userId, idToken } = requireSession(req.headers);
+  const { token, row } = await offlineToken(shop, idToken);
+  const data = await adminGraphql(shop, token, SHOP_QUERY);
+  const subs: SubscriptionInfo[] = data.currentAppInstallation?.activeSubscriptions || [];
+  const st = standing(subs);
+  const sub = subs.find((s: any) => String(s.status).toUpperCase() === 'ACTIVE') || null;
+  await db(`shopify_shops?shop=eq.${encodeURIComponent(shop)}`, {
+    method: 'PATCH', prefer: 'return=minimal',
+    body: {
+      shop_name: data.shop?.name || null, primary_domain: data.shop?.primaryDomain?.host || null,
+      plan: st.plan, in_trial: st.inTrial, period_start: periodStart(st, sub?.createdAt).toISOString(), subscription_id: (sub as any)?.id || null, subscription_status: sub?.status || null,
+      updated_at: new Date().toISOString(),
+    },
+  });
+  return { shop, userId, token, row, st, sub, info: data.shop };
+}
+
+const storeUrl = (info: any) => String(info?.primaryDomain?.url || info?.url || '').replace(/\/+$/, '');
+
+/** The page belongs to this store: its primary domain or its myshopify domain. */
+function ownPage(url: string, info: any, shop: string): URL {
+  let u: URL;
+  try { u = new URL(url); } catch { throw new ShopifyHttpError(400, 'That is not a web address.'); }
+  const hosts = new Set([shop, info?.primaryDomain?.host].filter(Boolean).map((h: string) => h.toLowerCase()));
+  if (u.protocol !== 'https:' || !hosts.has(u.hostname.toLowerCase())) throw new ShopifyHttpError(400, 'The app only reads pages on your own store.');
+  return u;
+}
+
+/** Fetch one of the store's own pages. A password-protected store (every development store, and
+ *  stores before launch) is opened with the storefront password the owner types in the app; the
+ *  password is used for this request only and never stored. */
+async function fetchStorePage(u: URL, password?: string): Promise<{ status: number; html: string; locked: boolean }> {
+  const headers: Record<string, string> = { 'User-Agent': UA, Accept: 'text/html' };
+  if (password) {
+    const r = await fetch(`${u.origin}/password`, {
+      method: 'POST', redirect: 'manual',
+      headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ form_type: 'storefront_password', utf8: '✓', password }).toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const cookies = (r.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+    if (cookies) headers.Cookie = cookies;
+  }
+  const r = await fetch(u.toString(), { headers, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
+  const html = await r.text();
+  const locked = /\/password\b/.test(r.url) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html);
+  return { status: r.status, html: html.slice(0, 2_000_000), locked };
+}
+
+const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
+  products(first: $n, sortKey: UPDATED_AT, reverse: true, query: $q) {
+    nodes {
+      id handle title description vendor productType onlineStoreUrl status
+      media(first: 10) { nodes { ... on MediaImage { image { url } } } }
+      variants(first: 100) { nodes { price sku barcode availableForSale } }
+      metafield(namespace: "$app:aeo", key: "jsonld") { id }
+    }
+  }
+}`;
+
+function toProduct(n: any, currency: string): ShopifyProduct & { published: boolean } {
+  return {
+    published: !!n.metafield?.id,
+    id: n.id, handle: n.handle, title: n.title, description: n.description, vendor: n.vendor, productType: n.productType,
+    onlineStoreUrl: n.onlineStoreUrl, images: (n.media?.nodes || []).map((m: any) => m?.image?.url).filter(Boolean), currency,
+    variants: (n.variants?.nodes || []).map((v: any) => ({ price: v.price, sku: v.sku, barcode: v.barcode, availableForSale: v.availableForSale })),
+  };
+}
+
+/** The top products to audit. Without sales data (the app asks for no order access), "top" is the
+ *  store's published products, most recently updated first. */
+async function topProducts(c: Ctx, info: any, n: number): Promise<Array<ShopifyProduct & { published: boolean }>> {
+  const d = await adminGraphql(c.shop, c.token, PRODUCTS_QUERY, { n: Math.min(Math.max(n, 1), 50), q: 'status:active published_status:published' });
+  return (d.products?.nodes || []).map((p: any) => toProduct(p, info.currencyCode || 'USD'));
+}
+
+async function productByHandle(c: Ctx, info: any, handle: string): Promise<(ShopifyProduct & { published: boolean }) | null> {
+  const d = await adminGraphql(c.shop, c.token, PRODUCTS_QUERY, { n: 1, q: `handle:${JSON.stringify(handle)}` });
+  const n = d.products?.nodes?.[0];
+  return n && n.handle === handle ? toProduct(n, info.currencyCode || 'USD') : null;
+}
+
+// ── Published structured data lives in app-owned metafields ($app:aeo), one per owner: the shop
+//    (Organization), each product (Product) and each page (FAQ). Only this app can read or write
+//    them. The theme app extension (shopify/extensions/aeo-structured-data) prints each one on its
+//    own page; turning the app embed off, or removing the app, stops the output.
+const MF: Record<string, { key: string }> = { organization: { key: 'organization' }, product: { key: 'jsonld' }, faq: { key: 'faq' } };
+
+async function setMetafield(c: Ctx, ownerId: string, key: string, value: Record<string, unknown>) {
+  const d = await adminGraphql(c.shop, c.token, `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { field message } } }`, {
+    m: [{ ownerId, namespace: '$app:aeo', key, type: 'multi_line_text_field', value: scriptSafeJson(value) }],
+  });
+  const errs = d.metafieldsSet?.userErrors || [];
+  if (errs.length) throw new ShopifyHttpError(502, `Shopify did not save the change: ${errs[0].message}`);
+}
+
+async function deleteMetafield(c: Ctx, ownerId: string, key: string) {
+  const d = await adminGraphql(c.shop, c.token, `mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { field message } } }`, {
+    m: [{ ownerId, namespace: '$app:aeo', key }],
+  });
+  const errs = d.metafieldsDelete?.userErrors || [];
+  if (errs.length) throw new ShopifyHttpError(502, `Shopify did not remove it: ${errs[0].message}`);
+}
+
+const PAGES_QUERY = `query($q: String) { pages(first: 20, query: $q) { nodes { id handle title body isPublished metafield(namespace: "$app:aeo", key: "faq") { id } } } }`;
+
+async function shopInfo(c: Ctx, info: any, password?: string): Promise<{ si: ShopInfo; homeHtml: string | null }> {
+  const url = storeUrl(info);
+  let homeHtml: string | null = null;
+  try { const r = await fetchStorePage(new URL(url + '/'), password); homeHtml = r.locked ? null : r.html; } catch { homeHtml = null; }
+  return { si: { name: info.name, url, logoUrl: info.brand?.logo?.image?.url || null, sameAs: homeHtml ? socialLinks(homeHtml) : [] }, homeHtml };
+}
+
+/** Build one block from the store's own data, server side, with the id of what it belongs to.
+ *  The browser never supplies the JSON. */
+async function buildBlock(c: Ctx, info: any, kind: string, target: string, password?: string): Promise<{ ownerId: string; ld: Record<string, unknown> | null } | null> {
+  if (kind === 'organization') return { ownerId: info.id, ld: organizationJsonLd((await shopInfo(c, info, password)).si) };
+  if (kind === 'product') {
+    const p = await productByHandle(c, info, target);
+    return p ? { ownerId: p.id, ld: productJsonLd(p, { name: info.name, url: storeUrl(info) }) } : null;
+  }
+  if (kind === 'faq') {
+    const d = await adminGraphql(c.shop, c.token, PAGES_QUERY, { q: `handle:${JSON.stringify(target)}` });
+    const pg = (d.pages?.nodes || []).find((x: any) => x.handle === target);
+    if (!pg) return null;
+    return { ownerId: pg.id, ld: faqJsonLd(extractFaq(pg.body || ''), `${storeUrl(info)}/pages/${pg.handle}`) };
+  }
+  return null;
+}
+
+async function usage(c: Ctx) {
+  const since = periodStart(c.st, c.sub?.createdAt);
+  const [pages, checks] = await Promise.all([countSince(c.shop, 'page_audit', since), countSince(c.shop, 'citation_check', since)]);
+  return { since: since.toISOString(), pages, checks, pagesCap: c.st.rules.pagesPerPeriod, checksCap: c.st.rules.checksPerPeriod };
+}
+
+function body(req: VercelRequest): any {
+  return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+}
+
+/** Run a citation sweep in this process through the same route the web app uses, with the store's
+ *  plan as the entitlement. The entitlement rides on the request object, never on a header, so it
+ *  cannot be sent from outside. */
+async function runCheck(c: Ctx, info: any, input: { brandedQueries: string[]; categoryQueries: string[] }, spentUsd: number, capUsd: number) {
+  const fakeReq: any = {
+    method: 'POST', headers: {}, query: {},
+    body: {
+      domain: info.primaryDomain?.host || c.shop, brand: info.name, brandedQueries: input.brandedQueries,
+      categoryQueries: input.categoryQueries, competitors: [], panel: SHOP_PLANS[c.st.plan].panel, runsPerQuery: 3, persist: true,
+    },
+    __shopifyEntitlement: { shop: c.shop, spentThisMonthUsd: spentUsd, monthlyCapUsd: capUsd },
+  };
+  let status = 200; let payload: any = null;
+  const fakeRes: any = { status(s: number) { status = s; return this; }, json(p: any) { payload = p; return this; }, setHeader() { return this; } };
+  await runSweep(fakeReq, fakeRes);
+  return { status, payload };
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const b = body(req);
+  const action = String(b.action || '');
+  try {
+    const c = await context(req);
+    const info = c.info;
+
+    switch (action) {
+      case 'session':
+        return res.status(200).json({
+          shop: c.shop, name: info.name, url: storeUrl(info), standing: c.st, usage: await usage(c),
+          plans: { starter: SHOP_PLANS.starter, growth: SHOP_PLANS.growth }, trialDays: TRIAL_DAYS,
+          apiKey: process.env.SHOPIFY_API_KEY, embedHandle: 'aeo-structured-data',
+        });
+
+      case 'products': {
+        const n = Math.min(Number(b.count) || 5, 20);
+        const products = await topProducts(c, info, n);
+        const base = storeUrl(info);
+        return res.status(200).json({
+          productTypes: [...new Set(products.map((p) => String(p.productType || '').trim()).filter(Boolean))],
+          pages: [{ url: base + '/', type: 'home', title: 'Home page' }, ...products.map((p) => ({ url: p.onlineStoreUrl || `${base}/products/${p.handle}`, type: 'product', title: p.title, handle: p.handle }))],
+        });
+      }
+
+      case 'page': {
+        const u = ownPage(String(b.url || ''), info, c.shop);
+        const r = await fetchStorePage(u, typeof b.password === 'string' ? b.password : undefined);
+        if (r.locked) return res.status(423).json({ error: 'Your store is password protected. Type the storefront password (Online Store, Preferences) so the app can read your pages. It is used for this audit only and never stored.' });
+        if (r.status >= 400) return res.status(502).json({ error: `Your store returned ${r.status} for that page.` });
+        return res.status(200).json({ url: u.toString(), html: r.html });
+      }
+
+      case 'audit-save': {
+        const u = ownPage(String(b.url || ''), info, c.shop);
+        const result = b.result || {};
+        // Keep the score and the reasons only; no page HTML is stored.
+        const slim = {
+          score: Number(result.score) || 0, summary: String(result.summary || '').slice(0, 2000),
+          scoreBreakdown: result.scoreBreakdown || null,
+          criteria: Array.isArray(result.criteria) ? result.criteria.slice(0, 30).map((x: any) => ({ name: String(x.name || '').slice(0, 120), score: Number(x.score) || 0, feedback: String(x.feedback || '').slice(0, 800) })) : [],
+          recommendations: c.st.inTrial ? [] : (Array.isArray(result.recommendations) ? result.recommendations.slice(0, 20).map((x: unknown) => String(x || '').slice(0, 800)) : []),
+        };
+        await db('shopify_audits', { method: 'POST', prefer: 'return=minimal', body: { shop: c.shop, url: u.toString(), page_type: String(b.type || 'page').slice(0, 20), score: slim.score, result: slim } });
+        return res.status(200).json({ ok: true });
+      }
+
+      case 'history': {
+        const [audits, changes, checks] = await Promise.all([
+          db(`shopify_audits?shop=eq.${encodeURIComponent(c.shop)}&select=url,page_type,score,result,created_at&order=created_at.desc&limit=100`),
+          db(`shopify_changes?shop=eq.${encodeURIComponent(c.shop)}&select=kind,target,action,created_at&order=created_at.desc&limit=200`),
+          db(`shopify_checks?shop=eq.${encodeURIComponent(c.shop)}&select=sweep_id,created_at&order=created_at.desc&limit=50`),
+        ]);
+        return res.status(200).json({ audits, changes, checks, usage: await usage(c) });
+      }
+
+      case 'proposals': {
+        const password = typeof b.password === 'string' ? b.password : undefined;
+        const { si, homeHtml } = await shopInfo(c, info, password);
+        const n = Math.max(1, Math.min(c.st.rules.pagesPerPeriod - 1, 49));
+        const products = await topProducts(c, info, n);
+        const out: any[] = [];
+        const homeTypes = homeHtml ? [...existingJsonLdTypes(homeHtml)] : null;
+        out.push({ kind: 'organization', target: 'home', title: 'Your store (Organization)', jsonld: organizationJsonLd(si), themeHas: homeTypes ? homeTypes.includes('Organization') : null, published: !!info.metafield?.id });
+        for (const p of products) {
+          const ld = productJsonLd(p, si);
+          if (!ld) continue;
+          let types: string[] | null = null;
+          try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(r.html)]; } catch { types = null; }
+          out.push({ kind: 'product', target: p.handle, title: p.title, jsonld: ld, themeHas: types ? types.includes('Product') : null, published: p.published });
+        }
+        const pagesData = await adminGraphql(c.shop, c.token, PAGES_QUERY, { q: 'published_status:published' }).catch(() => null);
+        for (const pg of pagesData?.pages?.nodes || []) {
+          const pairs = extractFaq(pg.body || '');
+          if (!pairs.length) continue;
+          const pageUrl = `${si.url}/pages/${pg.handle}`;
+          out.push({ kind: 'faq', target: pg.handle, title: `${pg.title} (FAQ, ${pairs.length} questions)`, jsonld: faqJsonLd(pairs, pageUrl), themeHas: null, published: !!pg.metafield?.id });
+        }
+        return res.status(200).json({ proposals: out, canPublish: checkAllowance(c.st, 'publish').allowed, locked: homeHtml === null });
+      }
+
+      case 'publish':
+      case 'unpublish': {
+        const kind = String(b.kind || ''), target = String(b.target || '').slice(0, 255);
+        if (!['organization', 'product', 'faq'].includes(kind) || !target) return res.status(400).json({ error: 'Nothing to change.' });
+        if (action === 'publish') {
+          const allow = checkAllowance(c.st, 'publish');
+          if (!allow.allowed) return res.status(402).json({ error: allow.reason });
+        }
+        const built = await buildBlock(c, info, kind, target, typeof b.password === 'string' ? b.password : undefined);
+        if (!built) return res.status(404).json({ error: 'That item is no longer in your store. Nothing was changed.' });
+        let ld: Record<string, unknown> | null = null;
+        if (action === 'publish') {
+          ld = built.ld;
+          if (!ld) return res.status(422).json({ error: 'There is nothing from your store to build this from. Nothing was published.' });
+          await setMetafield(c, built.ownerId, MF[kind].key, ld);
+        } else {
+          await deleteMetafield(c, built.ownerId, MF[kind].key);
+        }
+        await db('shopify_changes', { method: 'POST', prefer: 'return=minimal', body: { shop: c.shop, kind, target, action: action === 'publish' ? 'published' : 'removed', jsonld: ld, approved_by: c.userId } });
+        return res.status(200).json({ ok: true, jsonld: ld });
+      }
+
+      case 'subscribe': {
+        const plan = String(b.plan) as PaidShopPlan;
+        if (plan !== 'starter' && plan !== 'growth') return res.status(400).json({ error: 'Choose Starter or Growth.' });
+        const handle = c.shop.replace(/\.myshopify\.com$/, '');
+        if ((process.env.SHOPIFY_BILLING || 'api') === 'managed') {
+          return res.status(200).json({ confirmationUrl: `https://admin.shopify.com/store/${handle}/charges/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}/pricing_plans` });
+        }
+        const rules = SHOP_PLANS[plan];
+        const returnUrl = `https://admin.shopify.com/store/${handle}/apps/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}`;
+        // A store that already used its trial (any earlier subscription) does not get a second one.
+        const prior = await adminGraphql(c.shop, c.token, `query { currentAppInstallation { allSubscriptions(first: 1) { nodes { id } } } }`).catch(() => null);
+        const trialDays = prior?.currentAppInstallation?.allSubscriptions?.nodes?.length ? 0 : TRIAL_DAYS;
+        const d = await adminGraphql(c.shop, c.token, `mutation($name: String!, $returnUrl: URL!, $trialDays: Int, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
+          appSubscriptionCreate(name: $name, returnUrl: $returnUrl, trialDays: $trialDays, test: $test, lineItems: $lineItems, replacementBehavior: APPLY_IMMEDIATELY) {
+            confirmationUrl userErrors { field message }
+          } }`, {
+          name: SUBSCRIPTION_NAME[plan], returnUrl, trialDays, test: process.env.SHOPIFY_BILLING_TEST === '1',
+          lineItems: [{ plan: { appRecurringPricingDetails: { price: { amount: rules.priceUsd, currencyCode: 'USD' }, interval: 'EVERY_30_DAYS' } } }],
+        });
+        const errs = d.appSubscriptionCreate?.userErrors || [];
+        if (errs.length) return res.status(502).json({ error: `Shopify: ${errs[0].message}` });
+        return res.status(200).json({ confirmationUrl: d.appSubscriptionCreate.confirmationUrl });
+      }
+
+      case 'check': {
+        const brandedQueries: string[] = (Array.isArray(b.brandedQueries) ? b.brandedQueries : []).map((q: unknown) => String(q || '').trim().slice(0, 300)).filter(Boolean).slice(0, 2);
+        const categoryQueries: string[] = (Array.isArray(b.categoryQueries) ? b.categoryQueries : []).map((q: unknown) => String(q || '').trim().slice(0, 300)).filter(Boolean).slice(0, 3);
+        if (!brandedQueries.length && !categoryQueries.length) return res.status(400).json({ error: 'Add at least one question.' });
+        const u = await usage(c);
+        const allow = checkAllowance(c.st, 'citation_check', u.checks);
+        if (!allow.allowed) return res.status(429).json({ error: allow.reason });
+        // The money ceiling for the period: checks in the plan times the per-check cap of its panel.
+        const panel = SHOP_PLANS[c.st.plan].panel || 'v1.2';
+        const capUsd = c.st.rules.checksPerPeriod * sweepCapUsd(panel);
+        const prior: Array<{ sweep_id: string | null }> = await db(`shopify_checks?shop=eq.${encodeURIComponent(c.shop)}&created_at=gte.${u.since}&select=sweep_id`);
+        const ids = prior.map((p) => p.sweep_id).filter(Boolean);
+        let spent = 0;
+        if (ids.length) {
+          const rows: Array<{ total_cost_usd: number | null }> = await db(`citation_sweeps?id=in.(${ids.map((i) => `"${i}"`).join(',')})&select=total_cost_usd`);
+          spent = rows.reduce((a, r) => a + (Number(r.total_cost_usd) || 0), 0) / COST_SCALE;
+        }
+        // Count the check before it runs, so two checks started together cannot both pass the cap.
+        const [usageRow] = await db('shopify_usage', { method: 'POST', prefer: 'return=representation', body: { shop: c.shop, kind: 'citation_check' } });
+        const after = await countSince(c.shop, 'citation_check', new Date(u.since));
+        if (after > c.st.rules.checksPerPeriod) {
+          await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' });
+          return res.status(429).json({ error: checkAllowance(c.st, 'citation_check', c.st.rules.checksPerPeriod).reason || 'Try again.' });
+        }
+        const { status, payload } = await runCheck(c, info, { brandedQueries, categoryQueries }, spent, capUsd);
+        if (status !== 200) {
+          await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' }); // a check that did not run is not counted
+          return res.status(status).json({ error: payload?.error || 'The check did not run. Nothing was counted.' });
+        }
+        if (payload.sweepId) {
+          await db('shopify_checks', { method: 'POST', prefer: 'return=minimal', body: { shop: c.shop, sweep_id: payload.sweepId } });
+          await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { ref: payload.sweepId } });
+        }
+        // Cost is never exported: strip every cost field, whatever run-sweep returned.
+        const summary = { ...payload.summary, totalCostUsd: undefined, engines: (payload.summary?.engines || []).map((e: any) => ({ ...e, costUsd: undefined })) };
+        const runs = (payload.runs || []).map((r: any) => ({ engine: r.engine, query: r.query, queryType: r.queryType, runIndex: r.runIndex, cited: r.cited, domainCited: r.domainCited, errored: r.errored, transcript: r.transcript, sources: r.sources, grounding: r.grounding, truncated: r.truncated }));
+        return res.status(200).json({ engines: payload.engines, runsPerQuery: payload.runsPerQuery, summary, runs, generatedAt: payload.generatedAt });
+      }
+
+      default:
+        return res.status(400).json({ error: 'Unknown action.' });
+    }
+  } catch (e: any) {
+    if (e instanceof ShopifyHttpError) {
+      // App Bridge fetches a fresh session token and retries once when it sees this header.
+      if (e.status === 401) res.setHeader('X-Shopify-Retry-Invalid-Session-Request', '1');
+      return res.status(e.status).json({ error: e.message });
+    }
+    console.error('[shopify]', action, e?.message);
+    return res.status(500).json({ error: 'Something went wrong. Nothing was changed.' });
+  }
+}
+

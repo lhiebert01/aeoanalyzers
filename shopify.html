@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- WO-AEO-SHOPIFY-001: the embedded app. App Bridge must load first, without async or defer.
+         The client id is public; it is filled in at build time from SHOPIFY_API_KEY. -->
+    <meta name="shopify-api-key" content="%VITE_SHOPIFY_API_KEY%" />
+    <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+    <title>AEO Analyzers</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/shopify/main.tsx"></script>
+  </body>
+</html>

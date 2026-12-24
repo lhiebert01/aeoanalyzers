@@ -86,6 +86,18 @@ async function resolveAccess(req: VercelRequest): Promise<{ userId: string | nul
   // costs nothing and receives nothing.
   const FREE = (): never => { throw new HttpError(402, PAYWALL_MESSAGE); };
 
+  // WO-AEO-SHOPIFY-001: a citation check from the Shopify app. api/shopify.ts has already
+  // verified the store's session token, its active paid plan and its monthly check count, and it
+  // calls this handler in the same process. The entitlement rides on the request object itself,
+  // which no HTTP header or body can set, so it cannot be sent from outside. The spend ceiling
+  // still applies: the plan's money cap for the month, less what its checks have cost.
+  const shopifyEnt = (req as any).__shopifyEntitlement;
+  if (shopifyEnt && typeof shopifyEnt.monthlyCapUsd === 'number' && shopifyEnt.monthlyCapUsd > 0) {
+    const spent = Number(shopifyEnt.spentThisMonthUsd) || 0;
+    if (spent >= shopifyEnt.monthlyCapUsd) throw new HttpError(429, 'Monthly allowance reached for your plan. Nothing was run.');
+    return { userId: null, tier: 'shopify', quickCheck: false, spentThisMonthUsd: spent, monthlyCapUsd: shopifyEnt.monthlyCapUsd };
+  }
+
   // Admin/service bypass (cron, internal testing).
   const adminToken = process.env.ADMIN_SWEEP_TOKEN;
   if (adminToken && req.headers['x-admin-token'] === adminToken) return { userId: null, tier: 'admin', quickCheck: false };

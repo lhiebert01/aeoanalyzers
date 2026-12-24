@@ -40,7 +40,7 @@ export function classify(file: string, sentence: string, line: number, allow: Al
   if (a) return { file, line, sentence, kind, ok: true, class: a.class, why: a.note || 'allowlisted' };
   const phrases = [...sentence.matchAll(new RegExp(COUNT.source, 'gi'))].map((m) => m[0].toLowerCase());
   const five = phrases.some((p) => /\b(five|5)\b/.test(p)), four = phrases.some((p) => /\b(four|4)\b/.test(p)) || (list && !count);
-  const proBiz = /\b(Pro|Business)\b/.test(sentence), day = /Day Pass/.test(sentence);
+  const proBiz = /\b(Pro|Business|Starter and Growth)\b/.test(sentence), day = /Day Pass/.test(sentence);
   if (count && phrases.some((p) => /every major/.test(p)) && !proBiz) return { file, line, sentence, kind, ok: false, class: 'UNMARKED', why: '"every major engine" is not a plan-attached count' };
   if (count && five && !proBiz) return { file, line, sentence, kind, ok: false, class: 'UNMARKED', why: '"five" without "Pro and Business" in the same sentence' };
   if (count && four && !day) return { file, line, sentence, kind, ok: false, class: 'UNMARKED', why: '"four" without "Day Pass" in the same sentence' };

@@ -23,6 +23,8 @@ import { isSiteAnalysisSchema, freeLimitReached } from '../src/lib/usageCount.js
 import { analysesAllowance, analysesLimitMessage, allowanceWindowStart } from '../src/lib/sweepCaps.js';
 import { redactFixFields, markGated } from '../src/lib/fixGating.js';
 import { LLM_GEMINI_MODELS } from './_lib/ai-models.js';
+import { looksLikeShopifyToken, requireSession, getShop, countSince, db, ShopifyHttpError } from './_lib/shopify.js';
+import { checkAllowance, SHOP_PLANS, TRIAL_RULES, type ShopStanding, type ShopPlan } from '../src/lib/shopifyPlans.js';
 
 // Gemini models in priority order — single source in ./_lib/ai-models.ts.
 const GEMINI_MODELS = LLM_GEMINI_MODELS;
@@ -153,6 +155,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'prompt is required' });
   }
 
+  // WO-AEO-SHOPIFY-001: a page audit from the Shopify app carries the store's App Bridge session
+  // token, not a Supabase one. The store's plan caps audited pages per period (hard cap), and
+  // the free trial gets the score and reasons without the paid fix fields.
+  const bearer = String(req.headers['authorization'] || '').replace(/^Bearer\s+/, '');
+  if (bearer && looksLikeShopifyToken(bearer)) return shopifyAudit(req, res, prompt, schema, purpose);
+
   try {
     // Sweep setup is refused BEFORE generating, not redacted afterwards: a free
     // caller must not cost us the inference either. Fails CLOSED — an
@@ -235,5 +243,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err: any) {
     console.error('[llm-generate] fatal:', err?.message);
     return res.status(500).json({ error: 'LLM generation failed', detail: err?.message });
+  }
+}
+
+async function generate(prompt: string, schema: any): Promise<string | null> {
+  return (await tryGemini(prompt, schema)) || (await tryOpenAI(prompt)) || (await tryAnthropic(prompt));
+}
+
+async function shopifyAudit(req: VercelRequest, res: VercelResponse, prompt: string, schema: any, purpose: string) {
+  let reserved: string | null = null;
+  try {
+    const { shop } = requireSession(req.headers);
+    const row = await getShop(shop);
+    if (!row || row.uninstalled_at) throw new ShopifyHttpError(401, 'Open the app from your Shopify admin first.');
+    if (purpose === 'sweep-config') return res.status(400).json({ error: 'Not available here.' });
+    const plan = (row.plan || 'none') as ShopPlan;
+    const st: ShopStanding = { plan, inTrial: !!row.in_trial, trialEndsAt: null, rules: row.in_trial ? TRIAL_RULES : SHOP_PLANS[plan], test: false };
+    const since = row.period_start ? new Date(row.period_start) : new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    if (isSiteAnalysisSchema(schema)) {
+      const used = await countSince(shop, 'page_audit', since);
+      const allow = checkAllowance(st, 'page_audit', used);
+      if (!allow.allowed) return res.status(429).json({ error: allow.reason });
+      // Count the page before generating, so parallel audits cannot pass the cap together.
+      const [u] = await db('shopify_usage', { method: 'POST', prefer: 'return=representation', body: { shop, kind: 'page_audit', ref: String(req.headers['x-aeo-page'] || '').slice(0, 500) || null } });
+      reserved = u?.id || null;
+      if (await countSince(shop, 'page_audit', since) > st.rules.pagesPerPeriod) {
+        await db(`shopify_usage?id=eq.${reserved}`, { method: 'DELETE', prefer: 'return=minimal' });
+        return res.status(429).json({ error: checkAllowance(st, 'page_audit', st.rules.pagesPerPeriod).reason });
+      }
+    } else {
+      // The second half of one page audit: allowed only right after a counted page.
+      const recent = await countSince(shop, 'page_audit', new Date(Date.now() - 10 * 60_000));
+      if (!recent || plan === 'none') return res.status(429).json({ error: 'Start the audit from the app.' });
+    }
+    let text = await generate(prompt, schema);
+    if (!text) {
+      if (reserved) await db(`shopify_usage?id=eq.${reserved}`, { method: 'DELETE', prefer: 'return=minimal' });
+      return res.status(503).json({ error: 'The analysis service is busy. Nothing was counted. Please try again in a few minutes.' });
+    }
+    if (st.inTrial) text = markGated(redactFixFields(text)); // the trial is the audit only
+    return res.status(200).json({ text, provider: 'shopify' });
+  } catch (e: any) {
+    if (reserved) await db(`shopify_usage?id=eq.${reserved}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => null);
+    if (e instanceof ShopifyHttpError) {
+      if (e.status === 401) res.setHeader('X-Shopify-Retry-Invalid-Session-Request', '1');
+      return res.status(e.status).json({ error: e.message });
+    }
+    console.error('[llm-generate] shopify audit failed:', e?.message);
+    return res.status(500).json({ error: 'The audit failed. Nothing was counted.' });
   }
 }

@@ -1,0 +1,421 @@
+// WO-AEO-SHOPIFY-001: the Shopify embedded app.
+//
+// Five views: Overview (plan and what is left this period), Audit (AEO score with reasons for the
+// home page and top products), Structured data (preview, approve, publish, remove), Citation
+// check (real answers from the answer engines, every answer kept with its sources) and Changes
+// (the dated log). Every count is shown with its sample size; no percentage stands alone.
+import { useEffect, useMemo, useState } from 'react';
+import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
+import { call, idToken, toast } from './api';
+
+type View = 'overview' | 'audit' | 'data' | 'check' | 'changes';
+interface Session {
+  shop: string; name: string; url: string;
+  standing: { plan: 'starter' | 'growth' | 'none'; inTrial: boolean; trialEndsAt: string | null; rules: { label: string; pagesPerPeriod: number; checksPerPeriod: number; canPublish: boolean } };
+  usage: { since: string; pages: number; checks: number; pagesCap: number; checksCap: number };
+  plans: Record<'starter' | 'growth', { label: string; priceUsd: number; pagesPerPeriod: number; checksPerPeriod: number }>;
+  trialDays: number; apiKey: string; embedHandle: string;
+}
+interface PageRow { url: string; type: string; title: string; handle?: string; productType?: string }
+interface AuditRow { url: string; title: string; type: string; status: 'waiting' | 'running' | 'done' | 'error'; result?: AnalysisResult; error?: string }
+
+const ENGINE: Record<string, string> = { openai: 'ChatGPT', claude: 'Claude', perplexity: 'Perplexity', gemini: 'Gemini', grok: 'Grok' };
+const fmtDate = (s: string) => new Date(s).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+const CSS = `
+:root{--ink:#1a1a1a;--muted:#3d3d3d;--line:#d4d4d4;--bg:#f1f1f1;--card:#fff;--accent:#1f5199;--ok:#0b5d1e;--warn:#7a4b00;--bad:#8e1f0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:12px 0 4px}
+.sub{color:var(--muted);margin:0 0 16px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font:inherit;color:var(--muted);cursor:pointer}
+.tabs button[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 12px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.secondary{background:#fff;color:var(--ink);border:1px solid #8a8a8a}
+.btn:disabled{background:#c9c9c9;color:#3d3d3d;cursor:not-allowed}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:#e4e4e4;color:var(--ink)}
+.pill.ok{background:#d5f0db;color:var(--ok)}.pill.warn{background:#ffe8c2;color:var(--warn)}.pill.bad{background:#fde0d9;color:var(--bad)}
+.score{font-size:32px;font-weight:700}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted)}
+pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:280px;font-size:12px}
+.note{color:var(--muted);font-size:13px}
+.err{color:var(--bad);font-weight:600}
+input[type=text],input[type=password],textarea{width:100%;font:inherit;padding:8px;border:1px solid #8a8a8a;border-radius:8px;color:var(--ink);background:#fff}
+label{font-weight:600;display:block;margin:8px 0 4px}
+details summary{cursor:pointer;font-weight:600}
+`;
+
+export function ShopifyApp() {
+  const [view, setView] = useState<View>('overview');
+  const [s, setS] = useState<Session | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+
+  const load = () => call<Session>('session').then(setS).catch((e) => setErr(e.message));
+  useEffect(() => {
+    setLlmAuth(async () => ({ token: await idToken() }));
+    load();
+  }, []);
+
+  if (err) return <Shell><div className="card"><p className="err">{err}</p></div></Shell>;
+  if (!s) return <Shell><div className="card"><p>Loading your store…</p></div></Shell>;
+
+  const st = s.standing;
+  return (
+    <Shell>
+      <h1>AEO Analyzers</h1>
+      <p className="sub">See how AI answer engines describe and recommend {s.name}, and publish structured data built from your own store.</p>
+      <nav className="tabs" aria-label="Sections">
+        {([['overview', 'Overview'], ['audit', 'Audit'], ['data', 'Structured data'], ['check', 'Citation check'], ['changes', 'Changes']] as [View, string][]).map(([v, l]) => (
+          <button key={v} aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>{l}</button>
+        ))}
+      </nav>
+      {st.plan === 'none' && view !== 'overview' ? <PlanPicker s={s} /> : null}
+      {view === 'overview' && <Overview s={s} onPlan={load} />}
+      {view === 'audit' && st.plan !== 'none' && <Audit s={s} password={password} setPassword={setPassword} onDone={load} />}
+      {view === 'data' && st.plan !== 'none' && <StructuredData s={s} password={password} />}
+      {view === 'check' && st.plan !== 'none' && <Check s={s} onDone={load} />}
+      {view === 'changes' && <Changes />}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <><style>{CSS}</style><main className="wrap">{children}</main></>;
+}
+
+function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
+  const st = s.standing, u = s.usage;
+  if (st.plan === 'none') return <PlanPicker s={s} />;
+  return (
+    <>
+      <div className="card">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>{s.plans[st.plan].label} plan</h2>
+          {st.inTrial ? <span className="pill warn">Free trial until {fmtDate(st.trialEndsAt!)}</span> : <span className="pill ok">Active</span>}
+        </div>
+        <div className="grid" style={{ marginTop: 12 }}>
+          <div><div className="note">Audited pages since {fmtDate(u.since)}</div><div className="score">{u.pages} of {u.pagesCap}</div></div>
+          <div><div className="note">Citation checks since {fmtDate(u.since)}</div><div className="score">{u.checks} of {u.checksCap}</div></div>
+          <div><div className="note">Publishing structured data</div><div className="score" style={{ fontSize: 20 }}>{st.rules.canPublish ? 'Available' : 'Starts after the trial'}</div></div>
+        </div>
+        {st.inTrial && <p className="note">The free trial covers the audit of your home page and top five product pages. Citation checks and publishing begin when your paid plan starts.</p>}
+      </div>
+      <div className="card">
+        <h2>How it works</h2>
+        <ol>
+          <li><strong>Audit.</strong> Each page gets an AEO score with the reasons behind it: structure, content density, clarity and entity signals.</li>
+          <li><strong>Check.</strong> On Starter and Growth, a citation check asks five answer engines (ChatGPT, Claude, Perplexity, Gemini and Grok) questions about your store and your products. Every answer is kept with the sources it cited.</li>
+          <li><strong>Publish.</strong> Product, Organization and FAQ structured data, built only from what your store already says. You review each block and approve it before it goes live.</li>
+          <li><strong>Compare.</strong> The Changes tab records what was published and when, so the next check can be read against it.</li>
+        </ol>
+        <p className="note">To show published structured data on your storefront, turn on the app embed once in your theme editor: <a href={`https://${s.shop}/admin/themes/current/editor?context=apps&template=index&activateAppId=${s.apiKey}/${s.embedHandle}`} target="_top">open the theme editor with AEO structured data selected</a>.</p>
+      </div>
+      <div className="card"><h2>Change plan</h2><PlanButtons s={s} onDone={onPlan} /></div>
+    </>
+  );
+}
+
+function PlanPicker({ s }: { s: Session }) {
+  return (
+    <div className="card">
+      <h2>Choose a plan to begin</h2>
+      <p>Both plans start with a {s.trialDays}-day free trial. The trial covers the audit of your home page and top five product pages. Citation checks and publishing begin when the paid plan starts. You can change or cancel at any time from this page.</p>
+      <PlanButtons s={s} />
+    </div>
+  );
+}
+
+function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [e, setE] = useState<string | null>(null);
+  const choose = async (plan: 'starter' | 'growth') => {
+    setBusy(plan); setE(null);
+    try {
+      const { confirmationUrl } = await call<{ confirmationUrl: string }>('subscribe', { plan });
+      window.open(confirmationUrl, '_top');
+    } catch (x: any) { setE(x.message); setBusy(null); onDone?.(); }
+  };
+  return (
+    <>
+      <div className="grid">
+        {(['starter', 'growth'] as const).map((k) => {
+          const p = s.plans[k];
+          const current = s.standing.plan === k;
+          return (
+            <div key={k} className="card" style={{ margin: 0 }}>
+              <h3 style={{ marginTop: 0 }}>{p.label}</h3>
+              <div className="score" style={{ fontSize: 24 }}>{p.priceUsd} USD a month</div>
+              <ul>
+                <li>{p.pagesPerPeriod} audited pages a month</li>
+                <li>{p.checksPerPeriod} citation checks a month (Starter and Growth checks both ask five answer engines)</li>
+                <li>Product, Organization and FAQ structured data, published on your approval</li>
+                <li>{s.trialDays}-day free trial (the audit)</li>
+              </ul>
+              <button className="btn" disabled={!!busy || current} onClick={() => choose(k)}>{current ? 'Current plan' : busy === k ? 'Opening Shopify…' : `Choose ${p.label}`}</button>
+            </div>
+          );
+        })}
+      </div>
+      {e && <p className="err">{e}</p>}
+      <p className="note">Charges are made by Shopify and appear on your Shopify bill. Monthly caps are hard limits: nothing runs past them.</p>
+    </>
+  );
+}
+
+function Audit({ s, password, setPassword, onDone }: { s: Session; password: string; setPassword: (p: string) => void; onDone: () => void }) {
+  const [rows, setRows] = useState<AuditRow[]>([]);
+  const [need, setNeed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState<string | null>(null);
+  const left = s.usage.pagesCap - s.usage.pages;
+
+  const run = async () => {
+    setBusy(true); setE(null);
+    try {
+      const { pages } = await call<{ pages: PageRow[] }>('products', { count: 5 });
+      const todo = pages.slice(0, Math.max(0, left));
+      if (!todo.length) { setE('There are no audited pages left in this period.'); setBusy(false); return; }
+      const list: AuditRow[] = todo.map((p) => ({ url: p.url, title: p.title, type: p.type, status: 'waiting' }));
+      setRows(list);
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        setRows((r) => r.map((x, k) => (k === i ? { ...x, status: 'running' } : x)));
+        try {
+          const page = await call<{ url: string; html: string }>('page', { url: p.url, password: password || undefined });
+          setLlmAuth(async () => ({ token: await idToken(), page: p.url }));
+          const result = await analyzeWebsite(page.url, page.html);
+          await call('audit-save', { url: p.url, type: p.type, result });
+          setRows((r) => r.map((x, k) => (k === i ? { ...x, status: 'done', result } : x)));
+        } catch (x: any) {
+          if (x.status === 423) { setNeed(true); setRows((r) => r.map((y, k) => (k >= i ? { ...y, status: 'error', error: 'Store is password protected' } : y))); break; }
+          setRows((r) => r.map((y, k) => (k === i ? { ...y, status: 'error', error: x.message } : y)));
+          if (x.status === 429) break;
+        }
+      }
+    } catch (x: any) { setE(x.message); }
+    setBusy(false); onDone();
+  };
+
+  return (
+    <>
+      <div className="card">
+        <h2>Audit your home page and top products</h2>
+        <p>Each page gets an AEO score from 0 to 100 with the reasons behind it. The score describes how ready the page is for answer engines to read; it is a diagnosis of the page, not a measure of whether engines recommend you. The citation check measures that.</p>
+        <p className="note">Top products are your published products, most recently updated first. This run uses up to {Math.min(6, left)} of your {left} audited pages left in this period. The score comes from one model per page (Google Gemini, with fallbacks), so a page can score a few points differently from one run to the next.</p>
+        {need && (
+          <div>
+            <label htmlFor="pw">Storefront password</label>
+            <input id="pw" type="password" value={password} onChange={(ev) => setPassword(ev.target.value)} autoComplete="off" />
+            <p className="note">Your store is password protected (every development store is, and so are stores before launch). The password is sent with this audit only and is never stored. You can find it under Online Store, Preferences.</p>
+          </div>
+        )}
+        <button className="btn" disabled={busy || left <= 0} onClick={run}>{busy ? 'Auditing…' : 'Run the audit'}</button>
+        {e && <p className="err">{e}</p>}
+      </div>
+      {rows.map((r) => (
+        <div className="card" key={r.url}>
+          <div className="row"><h3 style={{ margin: 0 }}>{r.title}</h3><span className="note">{r.url}</span></div>
+          {r.status === 'waiting' && <p className="note">Waiting</p>}
+          {r.status === 'running' && <p className="note">Reading the page and scoring it…</p>}
+          {r.status === 'error' && <p className="err">{r.error}</p>}
+          {r.status === 'done' && r.result && <AuditResult r={r.result} trial={s.standing.inTrial} />}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function AuditResult({ r, trial }: { r: AnalysisResult; trial: boolean }) {
+  const b = r.scoreBreakdown;
+  return (
+    <>
+      <div className="row"><div className="score">{r.score}</div><div className="note">AEO score out of 100</div></div>
+      {b && <p className="note">Entity {b.entity} · Content density {b.density} · Clarity {b.clarity} · Structure {b.structure}</p>}
+      <p>{r.summary}</p>
+      <table>
+        <thead><tr><th>What was checked</th><th>Score</th><th>Why</th></tr></thead>
+        <tbody>{(r.criteria || []).map((c) => <tr key={c.name}><td>{c.name}</td><td>{c.score}</td><td>{c.feedback}</td></tr>)}</tbody>
+      </table>
+      {trial
+        ? <p className="note">Recommended fixes for this page are included once your paid plan starts.</p>
+        : r.recommendations?.length ? <><h3>What to change</h3><ul>{r.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
+    </>
+  );
+}
+
+interface Proposal { kind: 'organization' | 'product' | 'faq'; target: string; title: string; jsonld: Record<string, unknown>; themeHas: boolean | null; published: boolean }
+
+function StructuredData({ s, password }: { s: Session; password: string }) {
+  const [list, setList] = useState<Proposal[] | null>(null);
+  const [canPublish, setCanPublish] = useState(false);
+  const [e, setE] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [approved, setApproved] = useState<Record<string, boolean>>({});
+  const load = () => call<{ proposals: Proposal[]; canPublish: boolean }>('proposals', { password: password || undefined })
+    .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); }).catch((x) => setE(x.message));
+  useEffect(() => { load(); }, []);
+  const act = async (p: Proposal, action: 'publish' | 'unpublish') => {
+    const id = `${p.kind}:${p.target}`;
+    setBusy(id); setE(null);
+    try {
+      await call(action, { kind: p.kind, target: p.target, password: password || undefined });
+      toast(action === 'publish' ? 'Published' : 'Removed');
+      setApproved((a) => ({ ...a, [id]: false }));
+      await load();
+    } catch (x: any) { setE(x.message); }
+    setBusy(null);
+  };
+  return (
+    <>
+      <div className="card">
+        <h2>Structured data from your own store</h2>
+        <p>Each block below is built only from what your store already says: product titles, descriptions, prices, availability, images, SKUs and barcodes from your products; your store name, address, logo and the social profiles your home page links to; and questions and answers already on your pages. Nothing is made up. A field your store leaves empty is left out.</p>
+        <p className="note">Where your theme already publishes a type, the app says so. Publishing a second copy of the same type is usually not needed.</p>
+        {!canPublish && <p className="note"><strong>Publishing starts when your paid plan begins.</strong> You can preview every block now.</p>}
+        {e && <p className="err">{e}</p>}
+      </div>
+      {!list && !e && <div className="card"><p>Building the blocks from your store…</p></div>}
+      {list && !list.length && <div className="card"><p>No blocks could be built yet. Add a published product to your store and come back.</p></div>}
+      {list?.map((p) => {
+        const id = `${p.kind}:${p.target}`;
+        return (
+          <div className="card" key={id}>
+            <div className="row">
+              <h3 style={{ margin: 0 }}>{p.title}</h3>
+              {p.published ? <span className="pill ok">Published by this app</span> : <span className="pill">Not published</span>}
+              {p.themeHas === true && <span className="pill warn">Your theme already publishes this type</span>}
+              {p.themeHas === false && <span className="pill">Missing from this page</span>}
+            </div>
+            <details style={{ marginTop: 8 }}><summary>Preview the exact JSON-LD</summary><pre>{JSON.stringify(p.jsonld, null, 2)}</pre></details>
+            {p.published
+              ? <button className="btn secondary" disabled={busy === id} onClick={() => act(p, 'unpublish')}>{busy === id ? 'Removing…' : 'Remove from my store'}</button>
+              : (
+                <div>
+                  <label style={{ fontWeight: 400 }}><input type="checkbox" checked={!!approved[id]} onChange={(ev) => setApproved((a) => ({ ...a, [id]: ev.target.checked }))} disabled={!canPublish} /> I have reviewed this block and approve publishing it on my store.</label>
+                  <button className="btn" disabled={!canPublish || !approved[id] || busy === id} onClick={() => act(p, 'publish')}>{busy === id ? 'Publishing…' : 'Publish'}</button>
+                </div>
+              )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+interface CheckResult { engines: string[]; runsPerQuery: number; summary: { engines: Array<{ engine: string; brandedRuns: number; brandedCited: number; categoryRuns: number; categoryCited: number; erroredRuns: number; insufficientValid: boolean }> }; runs: Array<{ engine: string; query: string; queryType: string; cited?: boolean; domainCited?: boolean; errored?: boolean; transcript: string; sources: string[] }>; generatedAt: string }
+
+function Check({ s, onDone }: { s: Session; onDone: () => void }) {
+  const [types, setTypes] = useState<string[]>([]);
+  const [branded, setBranded] = useState('');
+  const [category, setCategory] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState<string | null>(null);
+  const [res, setRes] = useState<CheckResult | null>(null);
+  useEffect(() => {
+    call<{ pages: PageRow[]; productTypes?: string[] }>('products', { count: 20 }).then((d) => {
+      const t = [...new Set((d.productTypes || []).filter(Boolean))].slice(0, 3);
+      setTypes(t);
+      setBranded([`What is ${s.name}?`, t[0] ? `Is ${s.name} a good place to buy ${t[0].toLowerCase()}?` : `Is ${s.name} a good place to shop?`].join('\n'));
+      setCategory((t.length ? t : ['products like ours']).flatMap((x) => [`Where can I buy ${x.toLowerCase()} online?`]).concat(t[0] ? [`What are the best ${t[0].toLowerCase()} brands?`] : []).slice(0, 3).join('\n'));
+    }).catch(() => { setBranded(`What is ${s.name}?`); });
+  }, []);
+  const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+  const run = async () => {
+    setBusy(true); setE(null); setRes(null);
+    try { setRes(await call<CheckResult>('check', { brandedQueries: lines(branded).slice(0, 2), categoryQueries: lines(category).slice(0, 3) })); }
+    catch (x: any) { setE(x.message); }
+    setBusy(false); onDone();
+  };
+  const allowed = !s.standing.inTrial && s.usage.checks < s.usage.checksCap;
+  return (
+    <>
+      <div className="card">
+        <h2>Citation check</h2>
+        <p>On Starter and Growth, a citation check asks five answer engines (ChatGPT, Claude, Perplexity, Gemini and Grok) real questions, with web search on, several times each. It reports three things separately: whether each engine finds your store when asked by name, whether it recommends your store when a buyer asks about your kind of product, and whether it cites your own site. Every answer is kept with its sources so you can read it yourself.</p>
+        {s.standing.inTrial && <p className="note"><strong>Citation checks begin when your paid plan starts.</strong></p>}
+        <p className="note">{s.usage.checks} of {s.usage.checksCap} checks used this period. A check takes a few minutes.</p>
+        <label htmlFor="b">Questions about your store by name (up to 2, one per line)</label>
+        <textarea id="b" rows={2} value={branded} onChange={(ev) => setBranded(ev.target.value)} />
+        <label htmlFor="c">Questions a buyer might ask about your kind of product (up to 3, one per line)</label>
+        <textarea id="c" rows={3} value={category} onChange={(ev) => setCategory(ev.target.value)} />
+        {types.length > 0 && <p className="note">Drafted from your product types: {types.join(', ')}. Edit them to match how your buyers ask.</p>}
+        <button className="btn" disabled={!allowed || busy} onClick={run}>{busy ? 'Asking the engines…' : 'Run the check'}</button>
+        {e && <p className="err">{e}</p>}
+      </div>
+      {res && <CheckView r={res} />}
+    </>
+  );
+}
+
+function CheckView({ r }: { r: CheckResult }) {
+  const own = useMemo(() => {
+    const m: Record<string, { n: number; k: number }> = {};
+    for (const x of r.runs) { if (x.errored) continue; const e = (m[x.engine] ||= { n: 0, k: 0 }); e.n++; if (x.domainCited) e.k++; }
+    return m;
+  }, [r]);
+  return (
+    <>
+      <div className="card">
+        <h2>Results, {fmtDate(r.generatedAt)}</h2>
+        <p className="note">Each question was asked {r.runsPerQuery} times per engine. Counts show answers out of the answers that came back; failed calls are left out and listed.</p>
+        <table>
+          <thead><tr><th>Engine</th><th>Found when asked by name</th><th>Recommended for buyer questions</th><th>Your own site cited</th><th>Not counted</th></tr></thead>
+          <tbody>{r.summary.engines.map((e) => (
+            <tr key={e.engine}>
+              <td>{ENGINE[e.engine] || e.engine}</td>
+              <td>{e.insufficientValid ? 'No valid answers' : `${e.brandedCited} of ${e.brandedRuns}`}</td>
+              <td>{e.insufficientValid ? 'No valid answers' : `${e.categoryCited} of ${e.categoryRuns}`}</td>
+              <td>{own[e.engine] ? `${own[e.engine].k} of ${own[e.engine].n}` : 'None'}</td>
+              <td>{e.erroredRuns ? `${e.erroredRuns} failed calls` : 'None'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div className="card">
+        <h2>Every answer, as the engine gave it</h2>
+        {r.runs.map((x, i) => (
+          <details key={i} style={{ margin: '6px 0' }}>
+            <summary>{ENGINE[x.engine] || x.engine}: {x.query} {x.errored ? '(call failed, not counted)' : x.cited ? '(names your store)' : '(does not name your store)'}</summary>
+            <pre style={{ whiteSpace: 'pre-wrap' }}>{x.transcript}</pre>
+            {x.sources?.length ? <><div className="note">Sources the engine cited</div><ul>{x.sources.slice(0, 20).map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer noopener">{u}</a></li>)}</ul></> : <p className="note">No sources listed.</p>}
+          </details>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Changes() {
+  const [d, setD] = useState<any>(null);
+  const [e, setE] = useState<string | null>(null);
+  useEffect(() => { call('history').then(setD).catch((x) => setE(x.message)); }, []);
+  if (e) return <div className="card"><p className="err">{e}</p></div>;
+  if (!d) return <div className="card"><p>Loading…</p></div>;
+  return (
+    <>
+      <div className="card">
+        <h2>What changed, and when</h2>
+        {!d.changes.length ? <p>Nothing has been published yet.</p> : (
+          <table><thead><tr><th>When</th><th>What</th><th>Item</th><th>Change</th></tr></thead>
+            <tbody>{d.changes.map((c: any, i: number) => <tr key={i}><td>{fmtDate(c.created_at)}</td><td>{c.kind === 'organization' ? 'Organization' : c.kind === 'product' ? 'Product' : 'FAQ'}</td><td>{c.target}</td><td>{c.action === 'published' ? 'Published' : 'Removed'}</td></tr>)}</tbody></table>
+        )}
+      </div>
+      <div className="card">
+        <h2>Audits</h2>
+        {!d.audits.length ? <p>No pages audited yet.</p> : (
+          <table><thead><tr><th>When</th><th>Page</th><th>Score</th></tr></thead>
+            <tbody>{d.audits.map((a: any, i: number) => <tr key={i}><td>{fmtDate(a.created_at)}</td><td>{a.url}</td><td>{a.score}</td></tr>)}</tbody></table>
+        )}
+      </div>
+      <div className="card">
+        <h2>Citation checks</h2>
+        {!d.checks.length ? <p>No checks run yet.</p> : <ul>{d.checks.map((c: any, i: number) => <li key={i}>{fmtDate(c.created_at)}</li>)}</ul>}
+      </div>
+    </>
+  );
+}
