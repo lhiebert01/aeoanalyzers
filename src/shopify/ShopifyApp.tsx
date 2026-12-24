@@ -14,7 +14,7 @@ interface Session {
   standing: { plan: 'starter' | 'growth' | 'none'; inTrial: boolean; trialEndsAt: string | null; rules: { label: string; pagesPerPeriod: number; checksPerPeriod: number; canPublish: boolean } };
   usage: { since: string; pages: number; checks: number; pagesCap: number; checksCap: number };
   plans: Record<'starter' | 'growth', { label: string; priceUsd: number; pagesPerPeriod: number; checksPerPeriod: number }>;
-  trialDays: number; apiKey: string; embedHandle: string;
+  trialDays: number; apiKey: string; embedHandle: string; noTrialTest?: boolean;
 }
 interface PageRow { url: string; type: string; title: string; handle?: string; productType?: string }
 interface AuditRow { url: string; title: string; type: string; status: 'waiting' | 'running' | 'done' | 'error'; result?: AnalysisResult; error?: string }
@@ -133,10 +133,10 @@ function PlanPicker({ s }: { s: Session }) {
 function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [e, setE] = useState<string | null>(null);
-  const choose = async (plan: 'starter' | 'growth') => {
+  const choose = async (plan: 'starter' | 'growth', trial = true) => {
     setBusy(plan); setE(null);
     try {
-      const { confirmationUrl } = await call<{ confirmationUrl: string }>('subscribe', { plan });
+      const { confirmationUrl } = await call<{ confirmationUrl: string }>('subscribe', trial ? { plan } : { plan, trial: false });
       window.open(confirmationUrl, '_top');
     } catch (x: any) { setE(x.message); setBusy(null); onDone?.(); }
   };
@@ -161,6 +161,9 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
           );
         })}
       </div>
+      {s.noTrialTest && (
+        <p className="note">Development store test: <button className="btn secondary" disabled={!!busy} onClick={() => choose('starter', false)}>Start Starter now, without the trial</button></p>
+      )}
       {e && <p className="err">{e}</p>}
       <p className="note">Charges are made by Shopify and appear on your Shopify bill. Monthly caps are hard limits: nothing runs past them.</p>
     </>

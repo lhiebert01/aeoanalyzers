@@ -94,7 +94,7 @@ async function fetchStorePage(u: URL, password?: string): Promise<{ status: numb
 const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
   products(first: $n, sortKey: UPDATED_AT, reverse: true, query: $q) {
     nodes {
-      id handle title description vendor productType onlineStoreUrl status
+      id handle title description vendor productType onlineStoreUrl status isGiftCard
       media(first: 10) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 100) { nodes { price sku barcode availableForSale } }
       metafield(namespace: "$app:aeo", key: "jsonld") { id }
@@ -114,8 +114,9 @@ function toProduct(n: any, currency: string): ShopifyProduct & { published: bool
 /** The top products to audit. Without sales data (the app asks for no order access), "top" is the
  *  store's published products, most recently updated first. */
 async function topProducts(c: Ctx, info: any, n: number): Promise<Array<ShopifyProduct & { published: boolean }>> {
-  const d = await adminGraphql(c.shop, c.token, PRODUCTS_QUERY, { n: Math.min(Math.max(n, 1), 50), q: 'status:active published_status:published' });
-  return (d.products?.nodes || []).map((p: any) => toProduct(p, info.currencyCode || 'USD'));
+  // Gift cards are skipped: they carry nothing for an answer engine to read.
+  const d = await adminGraphql(c.shop, c.token, PRODUCTS_QUERY, { n: Math.min(Math.max(n, 1) + 5, 50), q: 'status:active published_status:published' });
+  return (d.products?.nodes || []).filter((p: any) => !p.isGiftCard).slice(0, n).map((p: any) => toProduct(p, info.currencyCode || 'USD'));
 }
 
 async function productByHandle(c: Ctx, info: any, handle: string): Promise<(ShopifyProduct & { published: boolean }) | null> {
@@ -215,6 +216,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           shop: c.shop, name: info.name, url: storeUrl(info), standing: c.st, usage: await usage(c),
           plans: { starter: SHOP_PLANS.starter, growth: SHOP_PLANS.growth }, trialDays: TRIAL_DAYS,
           apiKey: process.env.SHOPIFY_API_KEY, embedHandle: 'aeo-structured-data',
+          // Our own development store only (SHOPIFY_NO_TRIAL_SHOPS): lets the full test start a paid
+          // test plan without the trial, so publishing can be tested. False for every other store.
+          noTrialTest: (process.env.SHOPIFY_NO_TRIAL_SHOPS || '').split(',').map((x) => x.trim()).includes(c.shop),
         });
 
       case 'products': {
