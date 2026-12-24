@@ -32,7 +32,9 @@ import runSweep from './run-sweep.js';
 
 export const config = { maxDuration: 300 };
 
-const UA = 'Mozilla/5.0 (compatible; AEOAnalyzers/1.0; +https://aeoanalyzers.com)';
+// A plainly named crawler. Shopify's storefront bot check challenges agents that start with
+// "Mozilla/5.0" but cannot run JavaScript, so we never pose as a browser.
+const UA = 'AEOAnalyzers/1.0 (+https://aeoanalyzers.com)';
 
 interface Ctx { shop: string; userId: string | null; token: string; row: ShopRow; st: ShopStanding; sub: SubscriptionInfo | null }
 
@@ -73,22 +75,37 @@ function ownPage(url: string, info: any, shop: string): URL {
 /** Fetch one of the store's own pages. A password-protected store (every development store, and
  *  stores before launch) is opened with the storefront password the owner types in the app; the
  *  password is used for this request only and never stored. */
-async function fetchStorePage(u: URL, password?: string): Promise<{ status: number; html: string; locked: boolean }> {
+function mergeCookies(jar: Map<string, string>, r: Response) {
+  for (const c of r.headers.getSetCookie?.() || []) {
+    const [pair] = c.split(';'); const i = pair.indexOf('=');
+    if (i > 0) jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+  }
+}
+const cookieHeader = (jar: Map<string, string>) => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+
+async function fetchStorePage(u: URL, password?: string): Promise<{ status: number; html: string; locked: boolean; blocked: boolean }> {
   const headers: Record<string, string> = { 'User-Agent': UA, Accept: 'text/html' };
+  const jar = new Map<string, string>();
   if (password) {
+    // Shopify's storefront password form: read its one-time authenticity token, then post it back
+    // with the password and the session cookie. The password is used for this request only.
+    const g = await fetch(`${u.origin}/password`, { headers, redirect: 'follow', signal: AbortSignal.timeout(10_000) });
+    mergeCookies(jar, g);
+    const token = (await g.text()).match(/name="authenticity_token"\s+value="([^"]+)"/)?.[1] || '';
     const r = await fetch(`${u.origin}/password`, {
       method: 'POST', redirect: 'manual',
-      headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ form_type: 'storefront_password', utf8: '✓', password }).toString(),
+      headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader(jar) },
+      body: new URLSearchParams({ form_type: 'storefront_password', utf8: '✓', authenticity_token: token, password }).toString(),
       signal: AbortSignal.timeout(10_000),
     });
-    const cookies = (r.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
-    if (cookies) headers.Cookie = cookies;
+    mergeCookies(jar, r);
   }
+  if (jar.size) headers.Cookie = cookieHeader(jar);
   const r = await fetch(u.toString(), { headers, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
   const html = await r.text();
-  const locked = /\/password\b/.test(r.url) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html);
-  return { status: r.status, html: html.slice(0, 2_000_000), locked };
+  const blocked = r.status === 403 && /Verifying your connection/i.test(html);
+  const locked = !blocked && (/\/password\b/.test(new URL(r.url).pathname) || /name="authenticity_token"[\s\S]{0,400}name="password"/.test(html) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html));
+  return { status: r.status, html: html.slice(0, 2_000_000), locked, blocked };
 }
 
 const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
@@ -234,6 +251,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'page': {
         const u = ownPage(String(b.url || ''), info, c.shop);
         const r = await fetchStorePage(u, typeof b.password === 'string' ? b.password : undefined);
+        if (r.blocked) return res.status(502).json({ error: 'Shopify asked for a browser check before showing this page, so the app could not read it. Try again in a few minutes.' });
         if (r.locked) return res.status(423).json({ error: 'Your store is password protected. Type the storefront password (Online Store, Preferences) so the app can read your pages. It is used for this audit only and never stored.' });
         if (r.status >= 400) return res.status(502).json({ error: `Your store returned ${r.status} for that page.` });
         return res.status(200).json({ url: u.toString(), html: r.html });
