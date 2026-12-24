@@ -191,7 +191,7 @@ function Audit({ s, password, setPassword, onDone }: { s: Session; password: str
         const p = list[i];
         setRows((r) => r.map((x, k) => (k === i ? { ...x, status: 'running' } : x)));
         try {
-          const page = await call<{ url: string; html: string }>('page', { url: p.url, password: password || undefined });
+          const page = await call<{ url: string; html: string }>('page', { url: p.url, password: password.trim() || undefined });
           setLlmAuth(async () => ({ token: await idToken(), page: p.url }));
           const result = await analyzeWebsite(page.url, page.html);
           await call('audit-save', { url: p.url, type: p.type, result });
@@ -264,14 +264,14 @@ function StructuredData({ s, password }: { s: Session; password: string }) {
   const [e, setE] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [approved, setApproved] = useState<Record<string, boolean>>({});
-  const load = () => call<{ proposals: Proposal[]; canPublish: boolean }>('proposals', { password: password || undefined })
+  const load = () => call<{ proposals: Proposal[]; canPublish: boolean }>('proposals', { password: password.trim() || undefined })
     .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); }).catch((x) => setE(x.message));
   useEffect(() => { load(); }, []);
   const act = async (p: Proposal, action: 'publish' | 'unpublish') => {
     const id = `${p.kind}:${p.target}`;
     setBusy(id); setE(null);
     try {
-      await call(action, { kind: p.kind, target: p.target, password: password || undefined });
+      await call(action, { kind: p.kind, target: p.target, password: password.trim() || undefined });
       toast(action === 'publish' ? 'Published' : 'Removed');
       setApproved((a) => ({ ...a, [id]: false }));
       await load();

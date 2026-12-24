@@ -260,7 +260,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       case 'page': {
         const u = ownPage(String(b.url || ''), info, c.shop);
-        const r = await fetchStorePage(u, typeof b.password === 'string' ? b.password : undefined);
+        const r = await fetchStorePage(u, typeof b.password === 'string' && b.password.trim() ? b.password.trim() : undefined);
         if (r.blocked) return res.status(502).json({ error: 'Shopify asked for a browser check before showing this page, so the app could not read it. Try again in a few minutes.' });
         if (r.locked) return res.status(423).json({ error: 'Your store is password protected. Type the storefront password (Online Store, Preferences) so the app can read your pages. It is used for this audit only and never stored.' });
         if (r.status >= 400) return res.status(502).json({ error: `Your store returned ${r.status} for that page.` });
