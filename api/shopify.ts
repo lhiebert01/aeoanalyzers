@@ -314,9 +314,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const rules = SHOP_PLANS[plan];
         const returnUrl = `https://admin.shopify.com/store/${handle}/apps/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}`;
-        // A store that already used its trial (any earlier subscription) does not get a second one.
-        const prior = await adminGraphql(c.shop, c.token, `query { currentAppInstallation { allSubscriptions(first: 1) { nodes { id } } } }`).catch(() => null);
-        const trialDays = prior?.currentAppInstallation?.allSubscriptions?.nodes?.length ? 0 : TRIAL_DAYS;
+        // One trial per store: a store that subscribed before gets only the trial days it has left
+        // (counted from its first subscription), so changing plan never resets or extends the trial.
+        // Our own development store (SHOPIFY_NO_TRIAL_SHOPS) can start without a trial, so the full
+        // test can publish on a paid test plan; it applies to no other store.
+        const prior = await adminGraphql(c.shop, c.token, `query { currentAppInstallation { allSubscriptions(first: 25, sortKey: CREATED_AT) { nodes { createdAt } } } }`).catch(() => null);
+        const firstAt = (prior?.currentAppInstallation?.allSubscriptions?.nodes || []).map((n: any) => Date.parse(n.createdAt)).filter(Number.isFinite).sort()[0];
+        const usedDays = firstAt ? Math.floor((Date.now() - firstAt) / 86_400_000) : 0;
+        const noTrialShop = (process.env.SHOPIFY_NO_TRIAL_SHOPS || '').split(',').map((x) => x.trim()).includes(c.shop) && b.trial === false;
+        const trialDays = noTrialShop ? 0 : firstAt ? Math.max(0, TRIAL_DAYS - usedDays) : TRIAL_DAYS;
         const d = await adminGraphql(c.shop, c.token, `mutation($name: String!, $returnUrl: URL!, $trialDays: Int, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
           appSubscriptionCreate(name: $name, returnUrl: $returnUrl, trialDays: $trialDays, test: $test, lineItems: $lineItems, replacementBehavior: APPLY_IMMEDIATELY) {
             confirmationUrl userErrors { field message }

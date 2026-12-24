@@ -7,7 +7,6 @@ application_url = "https://aeoanalyzers.com/shopify"
 embedded = true
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = false
 
 [access_scopes]
@@ -30,3 +29,7 @@ api_version = "2026-10"
 
 [pos]
 embedded = false
+
+[network_access]
+# The storefront app embed only prints JSON-LD that is already on the page; it loads nothing and calls nothing.
+allowed_sources = []
