@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
 import { storeRecommendation, splitStoreWide, pluralNoun } from '../lib/shopifyHtml';
 import { foundByName, isModelPrior } from '../lib/citationSweep';
+import { summarizeCheck, checkMarkdown } from '../lib/shopifyCheckSummary';
 import { call, idToken, toast } from './api';
 
 type View = 'overview' | 'audit' | 'data' | 'check' | 'changes';
@@ -433,7 +434,7 @@ function Check({ s, onDone, onRunning }: { s: Session; onDone: () => void; onRun
         {e && <p className="err">{e}</p>}
       </div>
       {res && finishedAt && <p className="note">Results from your check that finished {new Date(finishedAt).toLocaleString()}.</p>}
-      {res && <CheckView r={res} />}
+      {res && <CheckView r={res} store={s.name} storeUrl={s.url} />}
     </>
   );
 }
@@ -464,7 +465,15 @@ function notCounted(e: EngineRow): string {
   return parts.length ? parts.join(', ') : 'None';
 }
 
-function CheckView({ r }: { r: CheckResult }) {
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function CheckView({ r, store, storeUrl }: { r: CheckResult; store: string; storeUrl: string }) {
+  const storeHost = (() => { try { return new URL(storeUrl).hostname; } catch { return undefined; } })();
+  const sum = useMemo(() => summarizeCheck(r.runs, storeHost), [r, storeHost]);
   const own = useMemo(() => {
     const m: Record<string, { n: number; k: number }> = {};
     for (const x of r.runs) { if (x.errored) continue; const e = (m[x.engine] ||= { n: 0, k: 0 }); e.n++; if (x.domainCited) e.k++; }
@@ -472,6 +481,19 @@ function CheckView({ r }: { r: CheckResult }) {
   }, [r]);
   return (
     <>
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h2 style={{ margin: 0 }}>Summary</h2>
+          <button className="btn secondary" onClick={() => download(`citation-check-${r.generatedAt.slice(0, 10)}.md`, checkMarkdown(store, fmtDate(r.generatedAt), r.runsPerQuery, r.runs, storeHost))}>Download results</button>
+        </div>
+        <ul>{sum.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        {sum.topSources.length > 0 && <>
+          <h3>Sites the engines cited most for buyer questions</h3>
+          <p className="note">These are the sources engines read when they answered your buyer questions, counted once per answer.</p>
+          <ul>{sum.topSources.map((t) => <li key={t.host}>{t.host}: {t.answers} {t.answers === 1 ? 'answer' : 'answers'}</li>)}</ul>
+        </>}
+        <p className="note">The download is a text file with this summary and every answer with its sources. Your latest result also stays here when you come back to this tab.</p>
+      </div>
       <div className="card">
         <h2>Results, {fmtDate(r.generatedAt)}</h2>
         <p className="note">Each question was asked {r.runsPerQuery} times per engine. Counts show answers out of the answers that could be measured. "Found when asked by name" counts an answer only when it points to your store's own site: an answer can use your store's name and still describe something else. Buyer questions count only answers where the engine searched the web. Failed calls, answers given without a web search, and answers that were cut off are left out and listed under Not counted.</p>
