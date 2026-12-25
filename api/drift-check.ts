@@ -7,17 +7,23 @@
 // Cron-friendly: a weekly job can fetch each client's page and POST here. (Wire a
 // vercel cron to a small iterator over truth_records if you want it hands-off.)
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { sessionUser, ownsDomain } from './_lib/sessionUser.js';
 import { extractTruthRecord } from '../src/lib/truthRecord.js';
 import { diffTruthRecords } from '../src/lib/driftDiff.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // FLAG 17: offline (in .vercelignore). If it is ever switched back on, only a domain's
+  // signed-in owner (or the admin) may read or replace its baseline.
+  const who = await sessionUser(req.headers['authorization']);
+  if (!who) return res.status(401).json({ error: 'Sign in first.' });
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const domain: string = (body.domain || '').replace(/^www\./, '').toLowerCase();
     let html: string = body.html || '';
     const llmsTxt: string | null = body.llmsTxt || null;
     if (!domain) return res.status(400).json({ error: 'domain is required' });
+    if (!(await ownsDomain(who, domain))) return res.status(403).json({ error: 'Not available for this site.' });
 
     // Fetch the live page if the caller didn't supply HTML.
     if (!html) {
@@ -51,7 +57,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await fetch(target, {
         method,
         headers: { ...H, Prefer: 'return=minimal' },
-        body: JSON.stringify({ domain, user_id: body.userId || null, approved: current, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ domain, user_id: who.id, approved: current, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
       });
       return res.status(200).json({ baselineSet: true, inSync: true, drifts: [], summary: '✓ Approved truth-record baseline saved.', current });
     }

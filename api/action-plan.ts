@@ -4,6 +4,10 @@
 //   POST  { userId, domain, tasks, generationCostUsd }  → create/replace plan
 //   PATCH { id, taskId, done }        → toggle one task's completed state
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { sessionUser } from './_lib/sessionUser.js';
+
+// FLAG 17: every call acts only for the signed-in user; the plan's cost is never returned.
+const noCost = (p: any) => { if (p) delete p.generation_cost_usd; return p; };
 
 function db() {
   const url = process.env.VITE_SUPABASE_URL;
@@ -15,16 +19,17 @@ function db() {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const d = db();
   if (!d) return res.status(200).json({ configured: false });
+  const who = await sessionUser(req.headers['authorization']);
+  if (!who) return res.status(401).json({ error: 'Sign in first.' });
 
   try {
     if (req.method === 'GET') {
       const domain = String(req.query.domain || '');
-      const userId = String(req.query.userId || '');
       const q = `${d.url}/rest/v1/action_plans?domain=eq.${encodeURIComponent(domain)}` +
-        (userId ? `&user_id=eq.${encodeURIComponent(userId)}` : '') + `&order=updated_at.desc&limit=1`;
+        `&user_id=eq.${encodeURIComponent(who.id)}&order=updated_at.desc&limit=1`;
       const r = await fetch(q, { headers: d.headers });
       const [plan] = r.ok ? await r.json() : [null];
-      return res.status(200).json({ configured: true, plan: plan || null });
+      return res.status(200).json({ configured: true, plan: noCost(plan) || null });
     }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
@@ -35,7 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         method: 'POST',
         headers: { ...d.headers, Prefer: 'return=representation' },
         body: JSON.stringify({
-          user_id: body.userId || null,
+          user_id: who.id,
           domain: body.domain,
           tasks: body.tasks || [],
           generation_cost_usd: body.generationCostUsd || 0,
@@ -44,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
       if (!r.ok) return res.status(502).json({ error: 'insert failed' });
       const [plan] = await r.json();
-      return res.status(200).json({ plan });
+      return res.status(200).json({ plan: noCost(plan) });
     }
 
     if (req.method === 'PATCH') {
@@ -53,7 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Read → mutate the task → write back (jsonb array).
       const r = await fetch(`${d.url}/rest/v1/action_plans?id=eq.${encodeURIComponent(id)}&limit=1`, { headers: d.headers });
       const [plan] = r.ok ? await r.json() : [null];
-      if (!plan) return res.status(404).json({ error: 'plan not found' });
+      if (!plan || plan.user_id !== who.id) return res.status(404).json({ error: 'plan not found' });
       const tasks = (plan.tasks || []).map((t: any) =>
         t.id === taskId ? { ...t, done: !!done, completed_at: done ? new Date().toISOString() : null } : t
       );
@@ -63,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         body: JSON.stringify({ tasks, updated_at: new Date().toISOString() }),
       });
       const [updated] = upd.ok ? await upd.json() : [null];
-      return res.status(200).json({ plan: updated });
+      return res.status(200).json({ plan: noCost(updated) });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

@@ -8,3 +8,5 @@
 # Pro team (lifts the 12-function cap) — see the errorLink vercel.link/function-count-limit.
 api/pick-rate.ts
 api/action-plan.ts
+# FLAG 17 (Dec 25 2026): taken offline. No client calls it; it is session-gated in code if ever re-enabled.
+api/drift-check.ts

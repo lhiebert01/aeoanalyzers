@@ -98,6 +98,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // --- Checkout branch (default) ---
+  // FLAG 17: a checkout is opened only for the signed-in user, for their own account and email.
+  const buyer = await sessionUser(req.headers['authorization']);
+  if (!buyer) return res.status(401).json({ error: 'Please sign in again to choose a plan.' });
+  if (!sameUser(buyer, userId, email)) return res.status(403).json({ error: 'This account cannot start that checkout.' });
   if (!stripeKey) {
     // Fallback for demo if no key is set
     console.warn('STRIPE_SECRET_KEY is missing. Using mock response.');

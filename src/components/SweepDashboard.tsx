@@ -433,8 +433,8 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
         if (!savedTruth) setSavedSnapshotMissing(true);
         // Crawler-hit telemetry is a rolling 30-day window (not a page snapshot), so it
         // is re-read live by domain — $0, no engine call. Same behavior as a live run.
-        fetch(`/api/bot-stats?domain=${encodeURIComponent(sweep.domain)}`)
-          .then((r) => r.json()).then((b) => { if (!cancelled) setBots(b); }).catch(() => {});
+        fetch(`/api/bot-stats?domain=${encodeURIComponent(sweep.domain)}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } })
+          .then((r) => (r.ok ? r.json() : null)).then((b) => { if (!cancelled && b) setBots(b); }).catch(() => {});
       } catch (err: any) {
         if (!cancelled) setSavedError(err?.message || 'Could not load this saved sweep.');
       } finally {
@@ -618,7 +618,7 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
       setRescoreNoteText(null);
       fetchSeries(d, { id: 'live', panel: (json.summary?.panel?.version as PanelVersion) || panel, domain: d, created_at: new Date().toISOString(), category: coreCategory.trim() || null, category_queries: (json.runs || []).filter((x: any) => x.queryType === 'category').map((x: any) => x.query).filter((q: string, i: number, a: string[]) => a.indexOf(q) === i) });
       setAuthority(aggregateAuthorityGap(json.runs || [], d));
-      fetch(`/api/bot-stats?domain=${encodeURIComponent(d)}`).then((r) => r.json()).then(setBots).catch(() => {});
+      fetch(`/api/bot-stats?domain=${encodeURIComponent(d)}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } }).then((r) => (r.ok ? r.json() : null)).then((b) => { if (b) setBots(b); }).catch(() => {});
       // B1: build the client's truth record from their own live site, then check
       // the branded answers for drift (fabricated founders etc.). No sweep cost —
       // a single page fetch; grounded against first-party JSON-LD + llms.txt.

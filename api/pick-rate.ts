@@ -3,6 +3,7 @@
 // per-engine citation-win %. Heavy crawling != endorsement (see caption).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { computePickRate } from '../src/lib/pickRate.js';
+import { sessionUser, ownsDomain } from './_lib/sessionUser.js';
 
 // Map sweep engine keys → the AI-company label used in bot_hits.engine.
 const ENGINE_COMPANY: Record<string, string> = {
@@ -17,6 +18,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const domain = String(req.query.domain || '').replace(/^www\./, '').toLowerCase();
   const days = Math.max(1, Math.min(365, Number(req.query.days) || 30));
   if (!domain) return res.status(400).json({ error: 'domain is required' });
+  // FLAG 17: only the signed-in owner of the domain's sweeps (or the admin).
+  const who = await sessionUser(req.headers['authorization']);
+  if (!who) return res.status(401).json({ error: 'Sign in first.' });
+  if (!(await ownsDomain(who, domain))) return res.status(403).json({ error: 'Not available for this site.' });
 
   const supaUrl = process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

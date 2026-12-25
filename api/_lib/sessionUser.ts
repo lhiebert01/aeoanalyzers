@@ -22,3 +22,21 @@ export function sameUser(session: SessionUser | null, userId: unknown, email: un
   return typeof userId === 'string' && userId === session.id
     && typeof email === 'string' && email.trim().toLowerCase() === session.email.trim().toLowerCase();
 }
+
+const ADMIN_EMAILS = ['lindsay.hiebert@gmail.com', 'liindsay.hiebert@gmail.com'];
+export const isAdmin = (s: SessionUser | null) => !!s && ADMIN_EMAILS.includes(s.email.trim().toLowerCase());
+
+/** FLAG 17: per-domain data is shown only to the admin or to a signed-in user who has run a
+ *  Citation Sweep of that domain. */
+export async function ownsDomain(s: SessionUser | null, domain: string): Promise<boolean> {
+  if (!s) return false;
+  if (isAdmin(s)) return true;
+  const url = process.env.VITE_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || !domain) return false;
+  const d = domain.replace(/^www\./, '').toLowerCase();
+  try {
+    const r = await fetch(`${url}/rest/v1/citation_sweeps?user_id=eq.${encodeURIComponent(s.id)}&domain=in.(${encodeURIComponent(`"${d}","www.${d}"`)})&select=id&limit=1`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
+    return r.ok && ((await r.json()) as unknown[]).length > 0;
+  } catch { return false; }
+}

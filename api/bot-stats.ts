@@ -6,6 +6,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { isProbePath } from '../src/lib/probePath.js';
 import { TIER_DEFINITIONS } from '../src/lib/botClassify.js';
+import { sessionUser, ownsDomain } from './_lib/sessionUser.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -13,6 +14,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const domain = String(req.query.domain || '').replace(/^www\./, '').toLowerCase();
   const days = Math.max(1, Math.min(365, Number(req.query.days) || 30));
   if (!domain) return res.status(400).json({ error: 'domain is required' });
+  // FLAG 17: crawler counts for a domain go only to its signed-in owner (or the admin).
+  const who = await sessionUser(req.headers['authorization']);
+  if (!who) return res.status(401).json({ error: 'Sign in to see crawler visits.' });
+  if (!(await ownsDomain(who, domain))) return res.status(403).json({ error: 'Crawler visits are shown only for sites you have swept.' });
 
   const supaUrl = process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
