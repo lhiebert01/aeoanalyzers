@@ -42,7 +42,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const own = new Set(ownPriceIds()), ownProd = new Set(prices.filter((p) => own.has(p.id)).map((p) => p.product));
       const since = Math.floor(Date.now() / 1000) - 90 * 86400;
       const events: any[] = []; const emails = new Map<string, string | null>();
-      for await (const e of stripe.events.list({ limit: 100, created: { gte: since }, types: ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'] })) {
+      for await (const e of stripe.events.list({ limit: 100, created: { gte: since }, types: ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'billing_portal.session.created'] })) {
         if (events.length >= 1500) break;
         const o: any = e.data.object;
         let parts = partsFromObject(o);
@@ -55,7 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (!emails.has(cust) && emails.size < 400) { try { const c: any = await stripe.customers.retrieve(cust); emails.set(cust, c?.deleted ? null : c?.email || null); } catch { emails.set(cust, null); } }
           email = emails.get(cust) ?? null;
         }
-        events.push({ id: e.id, type: e.type, created: e.created, object: o.id, customer: cust, email, metadata: o.metadata || {}, successUrl: o.success_url || null, status: o.status || null, decision: decide(parts, { prices: own, products: ownProd }) });
+        events.push({ id: e.id, type: e.type, created: e.created, object: o.id, customer: cust, email, metadata: o.metadata || {}, successUrl: o.success_url || null, returnUrl: o.return_url || null, status: o.status || null, decision: decide(parts, { prices: own, products: ownProd }) });
       }
       return res.json({ endpoints, prices, ownPrices: [...own], ownProducts: [...ownProd], events, oldestEventReturned: events.length ? Math.min(...events.map((e) => e.created)) : null });
     } catch (err: any) {
