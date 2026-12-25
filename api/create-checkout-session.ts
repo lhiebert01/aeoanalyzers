@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { APP_SLUG, ownPriceIds, partsFromObject, decide } from './_lib/stripeAppGate.js';
 import { checkCheckoutRequest } from './_lib/checkoutRequest.js';
+import { sessionUser, sameUser } from './_lib/sessionUser.js';
 
 // Merged Stripe endpoint: checkout (default) + billing portal ({ action:'portal' }).
 // Kept as ONE serverless function so the deployment stays within the Vercel Hobby
@@ -68,13 +69,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // --- Billing portal branch (was create-portal-session.ts) ---
   if (action === 'portal') {
+    // FLAG 15: the portal opens only for the signed-in user, and only for their own email.
+    const signedIn = await sessionUser(req.headers['authorization']);
+    if (!signedIn) return res.status(401).json({ error: 'Please sign in again to manage your subscription.' });
+    if (!sameUser(signedIn, userId, email)) return res.status(403).json({ error: 'This account cannot open that billing portal.' });
+    console.log('[portal] opened for signed-in user', signedIn.id);
     if (!stripeKey) {
       const appUrl = process.env.VITE_APP_URL || 'https://aeoanalyzers.com';
       return res.json({ url: `${appUrl}/?portal=mock` });
     }
     const stripe = new Stripe(stripeKey);
     try {
-      const customers = await stripe.customers.list({ email, limit: 1 });
+      const customers = await stripe.customers.list({ email: signedIn.email, limit: 1 });
       const customerId = customers.data.length > 0 ? customers.data[0].id : null;
       if (!customerId) {
         return res.status(404).json({ error: 'No active subscription found for this email.' });

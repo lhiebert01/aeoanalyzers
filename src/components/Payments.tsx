@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Zap, ShieldCheck, Cpu, ArrowRight, Loader2, CreditCard } from 'lucide-react';
 import { motion } from 'motion/react';
+import { getAccessToken } from '../supabase';
 
 const PLANS = [
   {
@@ -74,7 +75,7 @@ export default function Payments({ user, userProfile, onAuthRequired, onContact 
       // Billing portal is served by the merged Stripe endpoint (action:'portal').
       const response = await fetch('/api/create-checkout-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({ action: 'portal', userId: user.id, email: user.email }),
       });
       const { url, error } = await response.json();
