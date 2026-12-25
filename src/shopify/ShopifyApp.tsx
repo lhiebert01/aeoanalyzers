@@ -6,7 +6,8 @@
 // (the dated log). Every count is shown with its sample size; no percentage stands alone.
 import { useEffect, useMemo, useState } from 'react';
 import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
-import { storeRecommendation, splitStoreWide, pluralNoun } from '../lib/shopifyHtml';
+import { storeRecommendation, splitStoreWide } from '../lib/shopifyHtml';
+import { draftQuestions, type CatalogItem } from '../lib/shopifyQuestions';
 import { foundByName, isModelPrior } from '../lib/citationSweep';
 import { summarizeCheck, checkMarkdown } from '../lib/shopifyCheckSummary';
 import { call, idToken, toast } from './api';
@@ -178,6 +179,7 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
       )}
       {e && <p className="err">{e}</p>}
       <p className="note">Charges are made by Shopify and appear on your Shopify bill. Monthly caps are hard limits: nothing runs past them.</p>
+      <p className="note">After you approve a plan in Shopify, it can take a few seconds to show here. If you still see your old plan, reload the app.</p>
     </>
   );
 }
@@ -368,11 +370,12 @@ function Check({ s, onDone, onRunning }: { s: Session; onDone: () => void; onRun
     return () => clearInterval(t);
   }, [busy]);
   useEffect(() => {
-    call<{ pages: PageRow[]; productTypes?: string[] }>('products', { count: 20 }).then((d) => {
+    call<{ pages: PageRow[]; productTypes?: string[]; catalog?: CatalogItem[] }>('products', { count: 20 }).then((d) => {
       const t = [...new Set((d.productTypes || []).filter(Boolean))].slice(0, 3);
       setTypes(t);
-      setBranded([`What is ${s.name}?`, t[0] ? `Is ${s.name} a good place to buy ${pluralNoun(t[0])}?` : `Is ${s.name} a good place to shop?`].join('\n'));
-      setCategory((t.length ? t : ['products like ours']).flatMap((x) => [`Where can I buy ${pluralNoun(x)} online?`]).concat(t[0] ? [`What are the best ${t[0].toLowerCase()} brands?`] : []).slice(0, 3).join('\n'));
+      const q = draftQuestions(s.name, d.catalog || (d.productTypes || []).map((productType) => ({ productType })));
+      setBranded(q.branded.join('\n'));
+      setCategory(q.category.join('\n'));
     }).catch(() => { setBranded(`What is ${s.name}?`); });
   }, []);
   const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -418,7 +421,7 @@ function Check({ s, onDone, onRunning }: { s: Session; onDone: () => void; onRun
         <label htmlFor="b">Questions about your store by name (up to 2, one per line)</label>
         <textarea id="b" rows={2} value={branded} onChange={(ev) => setBranded(ev.target.value)} />
         <label htmlFor="c">Questions a buyer might ask about your kind of product (up to 3, one per line)</label>
-        <textarea id="c" rows={3} value={category} onChange={(ev) => setCategory(ev.target.value)} />
+        <textarea id="c" rows={3} placeholder="Write how a buyer would ask, naming what you sell, for example: Where can I buy snowboard accessories online?" value={category} onChange={(ev) => setCategory(ev.target.value)} />
         {types.length > 0 && <p className="note">Drafted from your product types: {types.join(', ')}. Edit them to match how your buyers ask.</p>}
         <button className="btn" disabled={!allowed || busy} onClick={run}>{busy ? 'Check running…' : 'Run the check'}</button>
         {busy && started && (() => {

@@ -106,18 +106,12 @@ async function fetchStorePage(u: URL, password?: string): Promise<{ status: numb
       signal: AbortSignal.timeout(10_000),
     });
     mergeCookies(jar, r);
-    // Diagnostics without secrets: statuses, paths and cookie NAMES only.
-    console.log('[shopify] storefront login', JSON.stringify({
-      host: u.host, getStatus: g.status, getPath: new URL(g.url).pathname, tokenFound: !!token,
-      postStatus: r.status, location: (r.headers.get('location') || '').replace(/^https?:\/\/[^/]+/, ''), cookies: [...jar.keys()],
-    }));
   }
   if (jar.size) headers.Cookie = cookieHeader(jar);
   const r = await fetch(u.toString(), { headers, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
   const html = await r.text();
   const blocked = r.status === 403 && /Verifying your connection/i.test(html);
   const locked = !blocked && (/\/password\b/.test(new URL(r.url).pathname) || /name="authenticity_token"[\s\S]{0,400}name="password"/.test(html) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html));
-  if (password) console.log('[shopify] storefront page', JSON.stringify({ status: r.status, finalPath: new URL(r.url).pathname, locked, blocked }));
   // Audit what is served: read the store's own robots.txt and llms.txt with the same session.
   const side = async (path: string) => {
     try {
@@ -134,6 +128,7 @@ const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
   products(first: $n, sortKey: UPDATED_AT, reverse: true, query: $q) {
     nodes {
       id handle title description vendor productType onlineStoreUrl status isGiftCard
+      category { name }
       media(first: 10) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 100) { nodes { price sku barcode availableForSale } }
       metafield(namespace: "$app:aeo", key: "jsonld") { id }
@@ -141,9 +136,9 @@ const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
   }
 }`;
 
-function toProduct(n: any, currency: string): ShopifyProduct & { published: boolean } {
+function toProduct(n: any, currency: string): ShopifyProduct & { published: boolean; category?: string } {
   return {
-    published: !!n.metafield?.id,
+    published: !!n.metafield?.id, category: n.category?.name || undefined,
     id: n.id, handle: n.handle, title: n.title, description: n.description, vendor: n.vendor, productType: n.productType,
     onlineStoreUrl: n.onlineStoreUrl, images: (n.media?.nodes || []).map((m: any) => m?.image?.url).filter(Boolean), currency,
     variants: (n.variants?.nodes || []).map((v: any) => ({ price: v.price, sku: v.sku, barcode: v.barcode, availableForSale: v.availableForSale })),
@@ -152,7 +147,7 @@ function toProduct(n: any, currency: string): ShopifyProduct & { published: bool
 
 /** The top products to audit. Without sales data (the app asks for no order access), "top" is the
  *  store's published products, most recently updated first. */
-async function topProducts(c: Ctx, info: any, n: number): Promise<Array<ShopifyProduct & { published: boolean }>> {
+async function topProducts(c: Ctx, info: any, n: number): Promise<Array<ShopifyProduct & { published: boolean; category?: string }>> {
   // Gift cards are skipped: they carry nothing for an answer engine to read.
   const d = await adminGraphql(c.shop, c.token, PRODUCTS_QUERY, { n: Math.min(Math.max(n, 1) + 5, 50), q: 'status:active published_status:published' });
   return (d.products?.nodes || []).filter((p: any) => !p.isGiftCard).slice(0, n).map((p: any) => toProduct(p, info.currencyCode || 'USD'));
@@ -266,6 +261,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const base = storeUrl(info);
         return res.status(200).json({
           productTypes: [...new Set(products.map((p) => String(p.productType || '').trim()).filter(Boolean))],
+          // Type and Shopify taxonomy category per product, for drafting specific buyer questions.
+          catalog: products.map((p) => ({ productType: p.productType || null, category: p.category || null })),
           pages: [{ url: base + '/', type: 'home', title: 'Home page' }, ...products.map((p) => ({ url: p.onlineStoreUrl || `${base}/products/${p.handle}`, type: 'product', title: p.title, handle: p.handle }))],
         });
       }
