@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Stripe from 'stripe';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { APP_SLUG, ownPriceIds, partsFromObject, decide } from './_lib/stripeAppGate.js';
+import { checkCheckoutRequest } from './_lib/checkoutRequest.js';
 
 // Merged Stripe endpoint: checkout (default) + billing portal ({ action:'portal' }).
 // Kept as ONE serverless function so the deployment stays within the Vercel Hobby
@@ -60,6 +61,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: err.message });
     }
   }
+
+  // Every other request must be well formed before Stripe is called (FLAG 14).
+  const valid = checkCheckoutRequest(req.body);
+  if (valid.ok === false) return res.status(400).json({ error: valid.error });
 
   // --- Billing portal branch (was create-portal-session.ts) ---
   if (action === 'portal') {
