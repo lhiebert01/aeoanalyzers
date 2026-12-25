@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
 import { storeRecommendation, splitStoreWide, pluralNoun } from '../lib/shopifyHtml';
+import { foundByName, isModelPrior } from '../lib/citationSweep';
 import { call, idToken, toast } from './api';
 
 type View = 'overview' | 'audit' | 'data' | 'check' | 'changes';
@@ -57,6 +58,12 @@ export function ShopifyApp() {
   const [s, setS] = useState<Session | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  // A tab, once opened, stays mounted (hidden) so a running audit or citation check keeps its
+  // progress and result when the merchant looks at another tab.
+  const [seen, setSeen] = useState<Set<View>>(new Set(['overview']));
+  const [running, setRunning] = useState<Partial<Record<View, boolean>>>({});
+  const go = (v: View) => { setView(v); setSeen((x) => new Set(x).add(v)); };
+  const runningFor = (v: View) => (on: boolean) => setRunning((r) => ({ ...r, [v]: on }));
 
   const load = () => call<Session>('session').then(setS).catch((e) => setErr(e.message));
   useEffect(() => {
@@ -74,14 +81,15 @@ export function ShopifyApp() {
       <p className="sub">See how AI answer engines describe and recommend {s.name}, and publish structured data built from your own store.</p>
       <nav className="tabs" aria-label="Sections">
         {([['overview', 'Overview'], ['audit', 'Audit'], ['data', 'Structured data'], ['check', 'Citation check'], ['changes', 'Changes']] as [View, string][]).map(([v, l]) => (
-          <button key={v} aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>{l}</button>
+          <button key={v} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{l}{running[v] ? ' (running)' : ''}</button>
         ))}
       </nav>
       {st.plan === 'none' && view !== 'overview' ? <PlanPicker s={s} /> : null}
       {view === 'overview' && <Overview s={s} onPlan={load} />}
-      {view === 'audit' && st.plan !== 'none' && <Audit s={s} password={password} setPassword={setPassword} onDone={load} />}
-      {view === 'data' && st.plan !== 'none' && <StructuredData s={s} password={password} />}
-      {view === 'check' && st.plan !== 'none' && <Check s={s} onDone={load} />}
+      {Object.entries(running).some(([v, on]) => on && v !== view) && <p className="note" role="status">{running.check && view !== 'check' ? 'Your citation check is still running. ' : ''}{running.audit && view !== 'audit' ? 'Your audit is still running. ' : ''}Switching tabs does not stop it, and its results will be on its tab.</p>}
+      {seen.has('audit') && st.plan !== 'none' && <div hidden={view !== 'audit'}><Audit s={s} password={password} setPassword={setPassword} onDone={load} onRunning={runningFor('audit')} /></div>}
+      {seen.has('data') && st.plan !== 'none' && <div hidden={view !== 'data'}><StructuredData s={s} password={password} /></div>}
+      {seen.has('check') && st.plan !== 'none' && <div hidden={view !== 'check'}><Check s={s} onDone={load} onRunning={runningFor('check')} /></div>}
       {view === 'changes' && <Changes />}
     </Shell>
   );
@@ -173,11 +181,12 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
   );
 }
 
-function Audit({ s, password, setPassword, onDone }: { s: Session; password: string; setPassword: (p: string) => void; onDone: () => void }) {
+function Audit({ s, password, setPassword, onDone, onRunning }: { s: Session; password: string; setPassword: (p: string) => void; onDone: () => void; onRunning: (on: boolean) => void }) {
   const [showPw, setShowPw] = useState(false);
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [need, setNeed] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { onRunning(busy); }, [busy]);
   const [e, setE] = useState<string | null>(null);
   const left = s.usage.pagesCap - s.usage.pages;
 
@@ -340,9 +349,9 @@ function StructuredData({ s, password }: { s: Session; password: string }) {
   );
 }
 
-interface CheckResult { engines: string[]; runsPerQuery: number; summary: { engines: Array<{ engine: string; brandedRuns: number; brandedCited: number; categoryRuns: number; categoryCited: number; erroredRuns: number; insufficientValid: boolean }> }; runs: Array<{ engine: string; query: string; queryType: string; cited?: boolean; domainCited?: boolean; errored?: boolean; transcript: string; sources: string[] }>; generatedAt: string }
+interface CheckResult { engines: string[]; runsPerQuery: number; summary: { engines: Array<{ engine: string; brandedRuns: number; brandedCited: number; categoryRuns: number; categoryCited: number; erroredRuns: number; modelPriorRuns?: number; truncatedRuns?: number; insufficientValid: boolean }> }; runs: Array<{ engine: string; query: string; queryType: string; cited?: boolean; domainCited?: boolean; siteNotFound?: boolean; errored?: boolean; truncated?: boolean; grounding?: string; transcript: string; sources: string[] }>; generatedAt: string }
 
-function Check({ s, onDone }: { s: Session; onDone: () => void }) {
+function Check({ s, onDone, onRunning }: { s: Session; onDone: () => void; onRunning: (on: boolean) => void }) {
   const [types, setTypes] = useState<string[]>([]);
   const [branded, setBranded] = useState('');
   const [category, setCategory] = useState('');
@@ -350,6 +359,7 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
   const [e, setE] = useState<string | null>(null);
   const [res, setRes] = useState<CheckResult | null>(null);
   const [started, setStarted] = useState<number | null>(null);
+  useEffect(() => { onRunning(busy); }, [busy]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!busy) return;
@@ -365,11 +375,36 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
     }).catch(() => { setBranded(`What is ${s.name}?`); });
   }, []);
   const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+  const [finishedAt, setFinishedAt] = useState<string | null>(null);
+  type Status = { id?: string; status: 'none' | 'running' | 'done' | 'failed'; result?: CheckResult; error?: string; startedAt?: string; finishedAt?: string };
+  // Ask the server for the check's state every 5 seconds until it is done or failed.
+  const follow = async (id?: string) => {
+    for (;;) {
+      let st: Status;
+      try { st = await call<Status>('check-status', id ? { id } : {}); }
+      catch { await new Promise((r) => setTimeout(r, 5000)); continue; } // a dropped poll is retried
+      if (st.status === 'running') {
+        if (st.startedAt) setStarted(new Date(st.startedAt).getTime());
+        setBusy(true); id = st.id;
+        await new Promise((r) => setTimeout(r, 5000));
+        continue;
+      }
+      setBusy(false);
+      if (st.status === 'done' && st.result) { setRes(st.result); setFinishedAt(st.finishedAt || null); }
+      if (st.status === 'failed') setE(st.error || 'The check did not finish. It was not counted.');
+      onDone();
+      return;
+    }
+  };
+  // On opening the tab, pick up a check that is running or show the last one.
+  useEffect(() => { follow(); }, []);
   const run = async () => {
-    setBusy(true); setE(null); setRes(null); setStarted(Date.now()); setNow(Date.now());
-    try { setRes(await call<CheckResult>('check', { brandedQueries: lines(branded).slice(0, 2), categoryQueries: lines(category).slice(0, 3) })); }
-    catch (x: any) { setE(x.message); }
-    setBusy(false); onDone();
+    setBusy(true); setE(null); setRes(null); setFinishedAt(null); setStarted(Date.now()); setNow(Date.now());
+    try {
+      const r = await call<{ id: string; startedAt?: string }>('check', { brandedQueries: lines(branded).slice(0, 2), categoryQueries: lines(category).slice(0, 3) });
+      onDone(); // the check is counted when it starts
+      await follow(r.id);
+    } catch (x: any) { setE(x.message); setBusy(false); }
   };
   const allowed = !s.standing.inTrial && s.usage.checks < s.usage.checksCap;
   return (
@@ -384,22 +419,49 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
         <label htmlFor="c">Questions a buyer might ask about your kind of product (up to 3, one per line)</label>
         <textarea id="c" rows={3} value={category} onChange={(ev) => setCategory(ev.target.value)} />
         {types.length > 0 && <p className="note">Drafted from your product types: {types.join(', ')}. Edit them to match how your buyers ask.</p>}
-        <button className="btn" disabled={!allowed || busy} onClick={run}>{busy ? 'Asking the engines…' : 'Run the check'}</button>
+        <button className="btn" disabled={!allowed || busy} onClick={run}>{busy ? 'Check running…' : 'Run the check'}</button>
         {busy && started && (() => {
           const sec = Math.max(0, Math.floor((now - started) / 1000));
           const q = lines(branded).slice(0, 2).length + lines(category).slice(0, 3).length;
           return (
             <div className="progress" role="status" aria-live="polite">
               <div className="bar"><span /></div>
-              <p><strong>Running: {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')} so far.</strong> Each engine answers your {q} questions 3 times with web search on, and every answer is read for your store and its sources. This usually takes 2 to 5 minutes. Keep this page open; the results appear here when the last engine answers.</p>
+              <p><strong>Running: {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')} so far.</strong> Each engine answers your {q} questions 3 times with web search on, and every answer is read for your store and its sources. This usually takes 2 to 5 minutes. It keeps running if you switch tabs, reload, or close the app, and the results appear here when the last engine answers.</p>
             </div>
           );
         })()}
         {e && <p className="err">{e}</p>}
       </div>
+      {res && finishedAt && <p className="note">Results from your check that finished {new Date(finishedAt).toLocaleString()}.</p>}
       {res && <CheckView r={res} />}
     </>
   );
+}
+
+const ORDER = ['openai', 'claude', 'perplexity', 'gemini', 'grok'];
+
+type Run = CheckResult['runs'][number];
+type EngineRow = CheckResult['summary']['engines'][number];
+
+/** One label per answer, on the same rules as the table, so the two never disagree. */
+function runLabel(x: Run): string {
+  if (x.errored || /^\s*\[error:/i.test(x.transcript || '')) return 'call failed, not counted';
+  if (x.truncated) return 'answer was cut off, not counted';
+  if (x.queryType === 'branded') {
+    if (foundByName(x)) return 'finds your store and points to your site';
+    return x.cited ? 'uses the name but does not point to your site' : 'does not find your store';
+  }
+  if (isModelPrior(x as any)) return 'answered without a web search, not counted';
+  return x.cited ? 'recommends your store' : 'does not recommend your store';
+}
+
+function notCounted(e: EngineRow): string {
+  const parts = [
+    e.erroredRuns ? `${e.erroredRuns} failed ${e.erroredRuns === 1 ? 'call' : 'calls'}` : '',
+    e.modelPriorRuns ? `${e.modelPriorRuns} without a web search` : '',
+    e.truncatedRuns ? `${e.truncatedRuns} cut off` : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'None';
 }
 
 function CheckView({ r }: { r: CheckResult }) {
@@ -412,16 +474,16 @@ function CheckView({ r }: { r: CheckResult }) {
     <>
       <div className="card">
         <h2>Results, {fmtDate(r.generatedAt)}</h2>
-        <p className="note">Each question was asked {r.runsPerQuery} times per engine. Counts show answers out of the answers that came back; failed calls are left out and listed.</p>
+        <p className="note">Each question was asked {r.runsPerQuery} times per engine. Counts show answers out of the answers that could be measured. "Found when asked by name" counts an answer only when it points to your store's own site: an answer can use your store's name and still describe something else. Buyer questions count only answers where the engine searched the web. Failed calls, answers given without a web search, and answers that were cut off are left out and listed under Not counted.</p>
         <table>
           <thead><tr><th>Engine</th><th>Found when asked by name</th><th>Recommended for buyer questions</th><th>Your own site cited</th><th>Not counted</th></tr></thead>
-          <tbody>{r.summary.engines.map((e) => (
+          <tbody>{[...r.summary.engines].sort((a, b) => ORDER.indexOf(a.engine) - ORDER.indexOf(b.engine)).map((e) => (
             <tr key={e.engine}>
               <td>{ENGINE[e.engine] || e.engine}</td>
               <td>{e.insufficientValid ? 'No valid answers' : `${e.brandedCited} of ${e.brandedRuns}`}</td>
               <td>{e.insufficientValid ? 'No valid answers' : `${e.categoryCited} of ${e.categoryRuns}`}</td>
               <td>{own[e.engine] ? `${own[e.engine].k} of ${own[e.engine].n}` : 'None'}</td>
-              <td>{e.erroredRuns ? `${e.erroredRuns} failed calls` : 'None'}</td>
+              <td>{notCounted(e)}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -430,7 +492,7 @@ function CheckView({ r }: { r: CheckResult }) {
         <h2>Every answer, as the engine gave it</h2>
         {r.runs.map((x, i) => (
           <details key={i} style={{ margin: '6px 0' }}>
-            <summary>{ENGINE[x.engine] || x.engine}: {x.query} {x.errored ? '(call failed, not counted)' : x.cited ? '(names your store)' : '(does not name your store)'}</summary>
+            <summary>{ENGINE[x.engine] || x.engine}: {x.query} ({runLabel(x)})</summary>
             <pre style={{ whiteSpace: 'pre-wrap' }}>{x.transcript}</pre>
             {x.sources?.length ? <><div className="note">Sources the engine cited</div><ul>{x.sources.slice(0, 20).map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer noopener">{u}</a></li>)}</ul></> : <p className="note">No sources listed.</p>}
           </details>

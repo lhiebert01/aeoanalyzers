@@ -29,6 +29,7 @@ import {
 import { COST_SCALE } from '../src/lib/costEstimate.js';
 import { sweepCapUsd } from '../src/lib/sweepCaps.js';
 import runSweep from './run-sweep.js';
+import { waitUntil } from '@vercel/functions';
 import { leanStoreHtml } from '../src/lib/shopifyHtml.js';
 
 export const config = { maxDuration: 300 };
@@ -402,19 +403,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' });
           return res.status(429).json({ error: checkAllowance(c.st, 'citation_check', c.st.rules.checksPerPeriod).reason || 'Try again.' });
         }
-        const { status, payload } = await runCheck(c, info, { brandedQueries, categoryQueries }, spent, capUsd);
-        if (status !== 200) {
-          await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' }); // a check that did not run is not counted
-          return res.status(status).json({ error: payload?.error || 'The check did not run. Nothing was counted.' });
+        // The check runs after this request returns (waitUntil), and the app asks for its state.
+        // A reload, a tab change or closing the app cannot lose the result.
+        const [row] = await db('shopify_checks', { method: 'POST', prefer: 'return=representation', body: { shop: c.shop, status: 'running', usage_id: usageRow.id } });
+        waitUntil((async () => {
+          try {
+            const { status, payload } = await runCheck(c, info, { brandedQueries, categoryQueries }, spent, capUsd);
+            if (status !== 200) {
+              await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' }); // a check that did not run is not counted
+              await db(`shopify_checks?id=eq.${row.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'failed', error: String(payload?.error || 'The check did not run. Nothing was counted.').slice(0, 500), finished_at: new Date().toISOString() } });
+              return;
+            }
+            // Cost is never exported or stored here: strip every cost field, whatever run-sweep returned.
+            const summary = { ...payload.summary, totalCostUsd: undefined, engines: (payload.summary?.engines || []).map((e: any) => ({ ...e, costUsd: undefined })) };
+            const runs = (payload.runs || []).map((r: any) => ({ engine: r.engine, query: r.query, queryType: r.queryType, runIndex: r.runIndex, cited: r.cited, domainCited: r.domainCited, siteNotFound: r.siteNotFound, errored: r.errored, transcript: r.transcript, sources: r.sources, grounding: r.grounding, truncated: r.truncated }));
+            const result = { engines: payload.engines, runsPerQuery: payload.runsPerQuery, summary, runs, generatedAt: payload.generatedAt };
+            await db(`shopify_checks?id=eq.${row.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'done', sweep_id: payload.sweepId || null, result, finished_at: new Date().toISOString() } });
+            if (payload.sweepId) await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { ref: payload.sweepId } });
+          } catch (x: any) {
+            console.error('[shopify] check failed', String(x?.message || x).slice(0, 300));
+            await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+            await db(`shopify_checks?id=eq.${row.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'failed', error: 'The check stopped before it finished. Nothing was counted.', finished_at: new Date().toISOString() } }).catch(() => {});
+          }
+        })());
+        return res.status(202).json({ id: row.id, status: 'running', startedAt: row.created_at });
+      }
+
+      case 'check-status': {
+        // The latest check for this store (or one by id), with its state and, when done, its result.
+        const q = b.id ? `&id=eq.${encodeURIComponent(String(b.id))}` : '';
+        const [row] = await db(`shopify_checks?shop=eq.${encodeURIComponent(c.shop)}${q}&select=id,status,result,error,created_at,finished_at,usage_id&order=created_at.desc&limit=1`);
+        if (!row) return res.status(200).json({ status: 'none' });
+        // A check still marked running after the function limit has stopped: say so, and do not count it.
+        if (row.status === 'running' && Date.now() - new Date(row.created_at).getTime() > 330_000) {
+          if (row.usage_id) await db(`shopify_usage?id=eq.${row.usage_id}&ref=is.null`, { method: 'DELETE', prefer: 'return=minimal' });
+          await db(`shopify_checks?id=eq.${row.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'failed', error: 'The check ran out of time before every engine answered. It was not counted. Try again, or ask fewer questions.', finished_at: new Date().toISOString() } });
+          return res.status(200).json({ id: row.id, status: 'failed', error: 'The check ran out of time before every engine answered. It was not counted. Try again, or ask fewer questions.', startedAt: row.created_at });
         }
-        if (payload.sweepId) {
-          await db('shopify_checks', { method: 'POST', prefer: 'return=minimal', body: { shop: c.shop, sweep_id: payload.sweepId } });
-          await db(`shopify_usage?id=eq.${usageRow.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { ref: payload.sweepId } });
-        }
-        // Cost is never exported: strip every cost field, whatever run-sweep returned.
-        const summary = { ...payload.summary, totalCostUsd: undefined, engines: (payload.summary?.engines || []).map((e: any) => ({ ...e, costUsd: undefined })) };
-        const runs = (payload.runs || []).map((r: any) => ({ engine: r.engine, query: r.query, queryType: r.queryType, runIndex: r.runIndex, cited: r.cited, domainCited: r.domainCited, errored: r.errored, transcript: r.transcript, sources: r.sources, grounding: r.grounding, truncated: r.truncated }));
-        return res.status(200).json({ engines: payload.engines, runsPerQuery: payload.runsPerQuery, summary, runs, generatedAt: payload.generatedAt });
+        if (row.status === 'done' && !row.result) return res.status(200).json({ status: 'none' }); // saved before results were kept
+        return res.status(200).json({ id: row.id, status: row.status, result: row.result, error: row.error, startedAt: row.created_at, finishedAt: row.finished_at });
       }
 
       default:
