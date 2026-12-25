@@ -46,6 +46,7 @@ pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12
 .note{color:var(--muted);font-size:13px}
 .err{color:var(--bad);font-weight:600}
 .pwrow{display:flex;gap:8px;align-items:center}.pwrow input{flex:1}
+.progress{margin-top:12px}.progress .bar{height:6px;background:#dfe3e8;border-radius:3px;overflow:hidden}.progress .bar span{display:block;height:100%;width:35%;background:var(--accent);border-radius:3px;animation:slide 1.6s ease-in-out infinite}@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}@media (prefers-reduced-motion:reduce){.progress .bar span{animation:none;width:100%;opacity:.5}}
 input[type=text],input[type=password],textarea{width:100%;font:inherit;padding:8px;border:1px solid #8a8a8a;border-radius:8px;color:var(--ink);background:#fff}
 label{font-weight:600;display:block;margin:8px 0 4px}
 details summary{cursor:pointer;font-weight:600}
@@ -229,7 +230,7 @@ function Audit({ s, password, setPassword, onDone }: { s: Session; password: str
             <p className="note">Your store is password protected (every development store is, and so are stores before launch). This is your Shopify storefront password, not an AEO Analyzers password. It is sent with this audit only and is never stored. You can see or change it in <a href="shopify://admin/online_store/preferences" target="_top">Online Store, Preferences</a>.</p>
           </div>
         )}
-        <button className="btn" disabled={busy || left <= 0} onClick={run}>{busy ? 'Auditing…' : 'Run the audit'}</button>
+        <button className="btn" disabled={busy || left <= 0} onClick={run}>{busy ? `Auditing: ${rows.filter((r) => r.status === 'done' || r.status === 'error').length} of ${rows.length || '…'} pages done` : 'Run the audit'}</button>
         {e && <p className="err">{e}</p>}
       </div>
       {(() => {
@@ -348,6 +349,13 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [e, setE] = useState<string | null>(null);
   const [res, setRes] = useState<CheckResult | null>(null);
+  const [started, setStarted] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
   useEffect(() => {
     call<{ pages: PageRow[]; productTypes?: string[] }>('products', { count: 20 }).then((d) => {
       const t = [...new Set((d.productTypes || []).filter(Boolean))].slice(0, 3);
@@ -358,7 +366,7 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
   }, []);
   const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
   const run = async () => {
-    setBusy(true); setE(null); setRes(null);
+    setBusy(true); setE(null); setRes(null); setStarted(Date.now()); setNow(Date.now());
     try { setRes(await call<CheckResult>('check', { brandedQueries: lines(branded).slice(0, 2), categoryQueries: lines(category).slice(0, 3) })); }
     catch (x: any) { setE(x.message); }
     setBusy(false); onDone();
@@ -377,6 +385,16 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
         <textarea id="c" rows={3} value={category} onChange={(ev) => setCategory(ev.target.value)} />
         {types.length > 0 && <p className="note">Drafted from your product types: {types.join(', ')}. Edit them to match how your buyers ask.</p>}
         <button className="btn" disabled={!allowed || busy} onClick={run}>{busy ? 'Asking the engines…' : 'Run the check'}</button>
+        {busy && started && (() => {
+          const sec = Math.max(0, Math.floor((now - started) / 1000));
+          const q = lines(branded).slice(0, 2).length + lines(category).slice(0, 3).length;
+          return (
+            <div className="progress" role="status" aria-live="polite">
+              <div className="bar"><span /></div>
+              <p><strong>Running: {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')} so far.</strong> Each engine answers your {q} questions 3 times with web search on, and every answer is read for your store and its sources. This usually takes 2 to 5 minutes. Keep this page open; the results appear here when the last engine answers.</p>
+            </div>
+          );
+        })()}
         {e && <p className="err">{e}</p>}
       </div>
       {res && <CheckView r={res} />}
