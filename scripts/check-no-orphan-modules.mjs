@@ -44,6 +44,11 @@ const EXEMPT = {
     '12-function cap, so it is genuinely dead in production. Kept in the repo deliberately; the ' +
     'endpoint is re-enabled by removing that line. Exempted Sep 8 2026 after a CI build correctly ' +
     'failed on it — do NOT remove this exemption without first re-enabling the endpoint.',
+  'src/lib/driftDiff.ts':
+    'Its only importer, api/drift-check.ts, was taken offline in .vercelignore on Dec 25 2026 ' +
+    '(FLAG 17: it let anyone read or replace any domain\'s baseline, and nothing in the app called ' +
+    'it). Kept in the repo deliberately, now session-gated in code; re-enabled by removing that ' +
+    'line. Do NOT remove this exemption without first re-enabling the endpoint.',
   'src/lib/voiceLint.ts':
     'Enforcement module: it lints published copy for hype, and its caller is deliberately a test ' +
     '(src/__tests__/voiceLint.test.ts). Like this guard, the test IS the mechanism. Verified Sep 8 2026.',
