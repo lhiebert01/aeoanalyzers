@@ -29,6 +29,7 @@ import {
 import { COST_SCALE } from '../src/lib/costEstimate.js';
 import { sweepCapUsd } from '../src/lib/sweepCaps.js';
 import runSweep from './run-sweep.js';
+import { leanStoreHtml } from '../src/lib/shopifyHtml.js';
 
 export const config = { maxDuration: 300 };
 
@@ -83,7 +84,7 @@ function mergeCookies(jar: Map<string, string>, r: Response) {
 }
 const cookieHeader = (jar: Map<string, string>) => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 
-async function fetchStorePage(u: URL, password?: string): Promise<{ status: number; html: string; locked: boolean; blocked: boolean }> {
+async function fetchStorePage(u: URL, password?: string): Promise<{ status: number; html: string; locked: boolean; blocked: boolean; robotsTxt?: string; llmsTxtFound: boolean }> {
   const headers: Record<string, string> = { 'User-Agent': UA, Accept: 'text/html' };
   const jar = new Map<string, string>();
   if (password) {
@@ -116,7 +117,16 @@ async function fetchStorePage(u: URL, password?: string): Promise<{ status: numb
   const blocked = r.status === 403 && /Verifying your connection/i.test(html);
   const locked = !blocked && (/\/password\b/.test(new URL(r.url).pathname) || /name="authenticity_token"[\s\S]{0,400}name="password"/.test(html) || /form_type["']?\s*(value=)?["']?storefront_password/.test(html));
   if (password) console.log('[shopify] storefront page', JSON.stringify({ status: r.status, finalPath: new URL(r.url).pathname, locked, blocked }));
-  return { status: r.status, html: html.slice(0, 2_000_000), locked, blocked };
+  // Audit what is served: read the store's own robots.txt and llms.txt with the same session.
+  const side = async (path: string) => {
+    try {
+      const x = await fetch(`${u.origin}${path}`, { headers, redirect: 'follow', signal: AbortSignal.timeout(8_000) });
+      const t = await x.text();
+      return x.ok && new URL(x.url).pathname === path && !/<html[\s>]/i.test(t.slice(0, 500)) ? t.slice(0, 100_000) : undefined;
+    } catch { return undefined; }
+  };
+  const [robotsTxt, llms] = locked || blocked ? [undefined, undefined] : await Promise.all([side('/robots.txt'), side('/llms.txt')]);
+  return { status: r.status, html: leanStoreHtml(html.slice(0, 2_000_000)), locked, blocked, robotsTxt, llmsTxtFound: !!llms };
 }
 
 const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
@@ -265,7 +275,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (r.blocked) return res.status(502).json({ error: 'Shopify asked for a browser check before showing this page, so the app could not read it. Try again in a few minutes.' });
         if (r.locked) return res.status(423).json({ error: 'Your store is password protected. Type the storefront password (Online Store, Preferences) so the app can read your pages. It is used for this audit only and never stored.' });
         if (r.status >= 400) return res.status(502).json({ error: `Your store returned ${r.status} for that page.` });
-        return res.status(200).json({ url: u.toString(), html: r.html });
+        return res.status(200).json({ url: u.toString(), html: r.html, robotsTxt: r.robotsTxt, llmsTxtFound: r.llmsTxtFound });
       }
 
       case 'audit-save': {

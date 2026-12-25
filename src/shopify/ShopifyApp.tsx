@@ -6,6 +6,7 @@
 // (the dated log). Every count is shown with its sample size; no percentage stands alone.
 import { useEffect, useMemo, useState } from 'react';
 import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
+import { storeRecommendation, splitStoreWide, pluralNoun } from '../lib/shopifyHtml';
 import { call, idToken, toast } from './api';
 
 type View = 'overview' | 'audit' | 'data' | 'check' | 'changes';
@@ -187,21 +188,27 @@ function Audit({ s, password, setPassword, onDone }: { s: Session; password: str
       if (!todo.length) { setE('There are no audited pages left in this period.'); setBusy(false); return; }
       const list: AuditRow[] = todo.map((p) => ({ url: p.url, title: p.title, type: p.type, status: 'waiting' }));
       setRows(list);
-      for (let i = 0; i < list.length; i++) {
+      // Score up to three pages at a time. The first page runs alone so a locked store stops at once.
+      let stop = false;
+      const one = async (i: number) => {
+        if (stop) return;
         const p = list[i];
         setRows((r) => r.map((x, k) => (k === i ? { ...x, status: 'running' } : x)));
         try {
-          const page = await call<{ url: string; html: string }>('page', { url: p.url, password: password.trim() || undefined });
+          const page = await call<{ url: string; html: string; robotsTxt?: string; llmsTxtFound?: boolean }>('page', { url: p.url, password: password.trim() || undefined });
           setLlmAuth(async () => ({ token: await idToken(), page: p.url }));
-          const result = await analyzeWebsite(page.url, page.html);
+          const result = await analyzeWebsite(page.url, page.html, { robotsTxt: page.robotsTxt, llmsTxtFound: page.llmsTxtFound });
           await call('audit-save', { url: p.url, type: p.type, result });
           setRows((r) => r.map((x, k) => (k === i ? { ...x, status: 'done', result } : x)));
         } catch (x: any) {
-          if (x.status === 423) { setNeed(true); setRows((r) => r.map((y, k) => (k >= i ? { ...y, status: 'error', error: 'Store is password protected' } : y))); break; }
+          if (x.status === 423) { stop = true; setNeed(true); setRows((r) => r.map((y) => (y.status === 'done' ? y : { ...y, status: 'error', error: 'Store is password protected' }))); return; }
+          if (x.status === 429) stop = true;
           setRows((r) => r.map((y, k) => (k === i ? { ...y, status: 'error', error: x.message } : y)));
-          if (x.status === 429) break;
         }
-      }
+      };
+      await one(0);
+      let next = 1;
+      await Promise.all(Array.from({ length: 3 }, async () => { while (!stop && next < list.length) await one(next++); }));
     } catch (x: any) { setE(x.message); }
     setBusy(false); onDone();
   };
@@ -225,21 +232,38 @@ function Audit({ s, password, setPassword, onDone }: { s: Session; password: str
         <button className="btn" disabled={busy || left <= 0} onClick={run}>{busy ? 'Auditing…' : 'Run the audit'}</button>
         {e && <p className="err">{e}</p>}
       </div>
+      {(() => {
+        // Advice that repeats across pages is about the whole store: show it once, above the pages.
+        const done = rows.filter((r) => r.status === 'done' && r.result);
+        if (s.standing.inTrial || done.length < 2 || busy) return null;
+        const { storeWide } = splitStoreWide(done.map((r) => cleanRecs(r.result!)));
+        return storeWide.length ? <div className="card"><h3 style={{ marginTop: 0 }}>For the whole store</h3><ul>{storeWide.map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null;
+      })()}
       {rows.map((r) => (
         <div className="card" key={r.url}>
           <div className="row"><h3 style={{ margin: 0 }}>{r.title}</h3><span className="note">{r.url}</span></div>
           {r.status === 'waiting' && <p className="note">Waiting</p>}
           {r.status === 'running' && <p className="note">Reading the page and scoring it…</p>}
           {r.status === 'error' && <p className="err">{r.error}</p>}
-          {r.status === 'done' && r.result && <AuditResult r={r.result} trial={s.standing.inTrial} />}
+          {r.status === 'done' && r.result && <AuditResult r={r.result} trial={s.standing.inTrial} hide={busy ? [] : storeWideOf(rows)} />}
         </div>
       ))}
     </>
   );
 }
 
-function AuditResult({ r, trial }: { r: AnalysisResult; trial: boolean }) {
+function cleanRecs(r: AnalysisResult): string[] {
+  return (r.recommendations || []).map(storeRecommendation).filter((x): x is string => !!x);
+}
+
+function storeWideOf(rows: { status: string; result?: AnalysisResult }[]): string[] {
+  const done = rows.filter((r) => r.status === 'done' && r.result);
+  return done.length < 2 ? [] : splitStoreWide(done.map((r) => cleanRecs(r.result!))).storeWide;
+}
+
+function AuditResult({ r, trial, hide }: { r: AnalysisResult; trial: boolean; hide: string[] }) {
   const b = r.scoreBreakdown;
+  const recs = cleanRecs(r).filter((x) => !hide.includes(x));
   return (
     <>
       <div className="row"><div className="score">{r.score}</div><div className="note">AEO score out of 100</div></div>
@@ -251,7 +275,7 @@ function AuditResult({ r, trial }: { r: AnalysisResult; trial: boolean }) {
       </table>
       {trial
         ? <p className="note">Recommended fixes for this page are included once your paid plan starts.</p>
-        : r.recommendations?.length ? <><h3>What to change</h3><ul>{r.recommendations.map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
+        : recs.length ? <><h3>What to change on this page</h3><ul>{recs.map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
     </>
   );
 }
@@ -328,8 +352,8 @@ function Check({ s, onDone }: { s: Session; onDone: () => void }) {
     call<{ pages: PageRow[]; productTypes?: string[] }>('products', { count: 20 }).then((d) => {
       const t = [...new Set((d.productTypes || []).filter(Boolean))].slice(0, 3);
       setTypes(t);
-      setBranded([`What is ${s.name}?`, t[0] ? `Is ${s.name} a good place to buy ${t[0].toLowerCase()}?` : `Is ${s.name} a good place to shop?`].join('\n'));
-      setCategory((t.length ? t : ['products like ours']).flatMap((x) => [`Where can I buy ${x.toLowerCase()} online?`]).concat(t[0] ? [`What are the best ${t[0].toLowerCase()} brands?`] : []).slice(0, 3).join('\n'));
+      setBranded([`What is ${s.name}?`, t[0] ? `Is ${s.name} a good place to buy ${pluralNoun(t[0])}?` : `Is ${s.name} a good place to shop?`].join('\n'));
+      setCategory((t.length ? t : ['products like ours']).flatMap((x) => [`Where can I buy ${pluralNoun(x)} online?`]).concat(t[0] ? [`What are the best ${t[0].toLowerCase()} brands?`] : []).slice(0, 3).join('\n'));
     }).catch(() => { setBranded(`What is ${s.name}?`); });
   }, []);
   const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
