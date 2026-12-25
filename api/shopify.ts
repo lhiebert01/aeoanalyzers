@@ -94,12 +94,13 @@ async function fetchStorePage(u: URL, password?: string): Promise<{ status: numb
     const token = (await g.text()).match(/name="authenticity_token"\s+value="([^"]+)"/)?.[1] || '';
     const r = await fetch(`${u.origin}/password`, {
       method: 'POST', redirect: 'manual',
-      // The form is a remote (XHR) form: Shopify only processes it as such. Send exactly its fields.
+      // Classic form post. Verified Dec 25 2026: Shopify accepts the password only with
+      // form_type=storefront_password; the XHR variant without it is rejected as a wrong password.
       headers: {
         ...headers, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Cookie: cookieHeader(jar),
-        'X-Requested-With': 'XMLHttpRequest', Accept: 'text/javascript, application/javascript, */*', Origin: u.origin, Referer: `${u.origin}/password`,
+        Origin: u.origin, Referer: `${u.origin}/password`,
       },
-      body: new URLSearchParams({ authenticity_token: token, password }).toString(),
+      body: new URLSearchParams({ form_type: 'storefront_password', utf8: '✓', authenticity_token: token, password }).toString(),
       signal: AbortSignal.timeout(10_000),
     });
     mergeCookies(jar, r);
