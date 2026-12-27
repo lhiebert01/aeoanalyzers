@@ -953,7 +953,7 @@ export default function App() {
               />
               <div className="prose prose-zinc prose-sm md:prose-base max-w-none bg-white border border-zinc-200 rounded-[3rem] p-10 md:p-16 shadow-sm">
                 <h1 className="text-4xl md:text-6xl font-bold mb-8 tracking-tight">Privacy Policy</h1>
-                <p className="text-zinc-500 font-mono uppercase tracking-widest text-xs mb-12">Last updated: November 26, 2026</p>
+                <p className="text-zinc-500 font-mono uppercase tracking-widest text-xs mb-12">Last updated: December 27, 2026</p>
 
                 <section className="space-y-8">
                   <div>
@@ -983,7 +983,7 @@ export default function App() {
                   <div>
                     <h2 className="text-2xl font-bold mb-4 text-zinc-900">Service providers</h2>
                     <p className="text-zinc-600 leading-relaxed">
-                      Vercel hosts the site. Supabase provides sign-in and the database that holds your account, analyses and sweeps. Stripe processes payments. Resend delivers email, including messages sent through the contact page. Google Fonts serves the typefaces this site loads.
+                      Vercel hosts the site. Supabase provides sign-in and the database that holds your account, analyses and sweeps. Stripe processes payments. Resend delivers email, including messages sent through the contact page. Cloudflare Turnstile checks, in the background, that a person is sending the contact form; Cloudflare uses what it sees only to run that check. Google Fonts serves the typefaces this site loads.
                     </p>
                   </div>
 
@@ -998,6 +998,9 @@ export default function App() {
                     <h2 className="text-2xl font-bold mb-4 text-zinc-900">4. Cookies & Tracking</h2>
                     <p className="text-zinc-600 leading-relaxed">
                       We use essential browser storage for sign-in and session management. Every page loads Google Analytics 4 (from googletagmanager.com) for usage measurement. The site also records visits from AI crawlers on our own servers, by user agent; that record holds no personal data.
+                    </p>
+                    <p className="text-zinc-600 leading-relaxed mt-4">
+                      Contact form: to stop floods we count messages for one hour with a one-way code made from your IP address; the IP address itself is not stored. The message we receive also names the website that sent you to us (its name only), the first page you opened here and any campaign tags in that page&rsquo;s address. Your browser keeps those two details in session storage until you close the tab. No cookie is set for this, and the message itself is not written to our server logs.
                     </p>
                   </div>
                 </section>

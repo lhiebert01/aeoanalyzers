@@ -1,0 +1,568 @@
+{
+ "_note": "Paraphrased from WO-PORTFOLIO-CONTACT-FORMS-001 section 3. Invented text, no real senders. Both test suites must pass every vector.",
+ "classify": [
+  {
+   "id": "whitehat_paid_content",
+   "input": {
+    "name": "Jordan Price",
+    "email": "jordan@whitehat-mktg.example",
+    "company": "Whitehat Marketing",
+    "message": "Hi, we publish sponsored articles about growing brands on high-authority sites. Our content package starts at $299 per article and includes social sharing."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "rachel_thorne_author_visibility",
+   "input": {
+    "name": "Rachel Thorne",
+    "email": "rachel@readerreach.example",
+    "company": "I help authors like you reach thousands of new readers every month through targeted reader campaigns",
+    "message": "I came across your new book and really enjoyed the premise. My author visibility service can put it in front of book lovers. Packages start at $149 for a month."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "new_york_savings_funding",
+   "input": {
+    "name": "Mark Ellis",
+    "email": "mark@nysavings-capital.example",
+    "company": "New York Savings",
+    "message": "Good news. Your business is pre-approved for up to $250,000 in working capital. No collateral needed and the process takes minutes."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "lakewood_funding_mca",
+   "input": {
+    "name": "Dana Brooks",
+    "email": "dana@lakewoodfunding.example",
+    "company": "Lakewood Funding",
+    "message": "Lakewood Funding can offer your company a merchant cash advance with approval in 24 hours. Reply and I will send the details."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "lakewood_funding_second_name",
+   "input": {
+    "name": "Chris Hale",
+    "email": "chris@lwf-capital.example",
+    "company": "Lakewood Funding",
+    "message": "Quick note: we have business funding options from $10k to $500k with a decision the same day. Interested in hearing more?"
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "forbes_lookalike",
+   "input": {
+    "name": "Sarah Mitchell",
+    "email": "editorial@forbes.eu.com",
+    "company": "Forbes",
+    "message": "We would like to feature PIGENAI in an upcoming business leaders profile. Publication requires a one-time editorial fee of $1,950."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": true,
+    "prefix": "[Solicitation] [Check sender]"
+   }
+  },
+  {
+   "id": "forbes_lookalike_no_company",
+   "input": {
+    "name": "Sarah Mitchell",
+    "email": "sarah@forbes.eu.com",
+    "company": "",
+    "message": "Hello, I am an editor and would like to talk with you about an upcoming leadership feature this month."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": true,
+    "prefix": "[Check sender]"
+   }
+  },
+  {
+   "id": "wired_magazine_lookalike",
+   "input": {
+    "name": "Chris Vale",
+    "email": "chris@wired-features.example",
+    "company": "Wired Magazine",
+    "message": "We are preparing a feature on AI founders and would like to include you. Can we set up a call?"
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": true,
+    "prefix": "[Check sender]"
+   }
+  },
+  {
+   "id": "goodness_book_paid_feature",
+   "input": {
+    "name": "Amy Carter",
+    "email": "amy@goodnessbooks.example",
+    "company": "Goodness Book Discover Network",
+    "message": "We would love to feature your book to our 80,000 readers in our weekly discovery email. Featured spots are $79 for a month."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "neha_joshi_backlinks",
+   "input": {
+    "name": "Neha Joshi",
+    "email": "neha@njglobal.example",
+    "company": "Neha Joshi Global",
+    "message": "We offer high-quality backlinks from DA 50+ sites in tech and business. See our site list here: https://example.com/list"
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "alex_carter_paid_mentions",
+   "input": {
+    "name": "Alex Carter",
+    "email": "alex@acpartners.example",
+    "company": "Alex Carter Partners",
+    "message": "We can get SanctumShield paid mentions on popular tech blogs read by security leaders. Let me know if you want the list."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "evren_morley_guest_post",
+   "input": {
+    "name": "Evren Morley",
+    "email": "evren@maplereach.example",
+    "company": "Maple Reach Media",
+    "message": "I would like to contribute a guest post to your blog. I write about tech and AI and would include one link to a client's site."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "prose_house_book_feature",
+   "input": {
+    "name": "Lena Hart",
+    "email": "lena@prosehouse.example",
+    "company": "Prose House",
+    "message": "Prose House offers a book promotion package that places your title in front of thousands of book clubs. Plans start at $99."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "ranky_guest_posts",
+   "input": {
+    "name": "the SEO",
+    "email": "outreach@rankysolutions.example",
+    "company": "Ranky Solutions",
+    "message": "Hi, we publish guest posts on authority tech sites and can boost your traffic within a few weeks. Shall I share options?"
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "digital_mind_website_assistant",
+   "input": {
+    "name": "Kai Turner",
+    "email": "kai@digitalmind.example",
+    "company": "Digital Mind",
+    "message": "Our AI website assistant answers visitor questions around the clock and can boost your traffic conversions. Plans start at $49 a month with a free trial."
+   },
+   "expect": {
+    "solicitation": true,
+    "checkSender": false,
+    "prefix": "[Solicitation]"
+   }
+  },
+  {
+   "id": "lunchlift_catering_unlabelled",
+   "input": {
+    "name": "Priya Shah",
+    "email": "priya@lunchlift.example",
+    "company": "LunchLift",
+    "message": "LunchLift delivers healthy team lunches across the city. We would love to cater your next office meeting, and the first order is 20% off."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "freelance_engineer_unlabelled",
+   "input": {
+    "name": "Sam Rivera",
+    "email": "sam.rivera@example.com",
+    "company": "Independent contractor",
+    "message": "I am an independent full-stack engineer with ten years in React and Python. If you need extra hands on your projects I am available for contract work."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_customer_ai_governance",
+   "input": {
+    "name": "Maria Gomez",
+    "email": "maria.gomez@northwind-health.example",
+    "company": "Northwind Health",
+    "message": "We are evaluating SanctumShield for our compliance team. Could you share how the audit reports map to the EU AI Act? We have about 200 employees."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_journalist",
+   "input": {
+    "name": "Tom Becker",
+    "email": "tbecker@citynews.example",
+    "company": "City News Daily",
+    "message": "I am a reporter working on a story about AI governance for small businesses. Would Lindsay be available for a 15 minute interview this week? My deadline is Friday."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_partner_zeryon_style",
+   "input": {
+    "name": "Ilya Moreau",
+    "email": "ilya@zeryon-systems.example",
+    "company": "ZERYON Systems",
+    "message": "ZERYON Systems builds identity tooling for regulated firms. We would like to explore a partnership to bundle SanctumShield with our platform and offer it to our clients."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_podcast_invite",
+   "input": {
+    "name": "Grace Kim",
+    "email": "grace@governancematters.example",
+    "company": "Governance Matters Podcast",
+    "message": "I host the Governance Matters podcast and would love to have you on as a guest to talk about AI risk for founders. Recording is remote and takes about 40 minutes."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_speaking_invite",
+   "input": {
+    "name": "Owen Fraser",
+    "email": "owen@regionalcyber.example",
+    "company": "Regional Cyber Summit",
+    "message": "We are organising a regional cybersecurity conference in March and would like to invite you to speak on a panel about AI governance. Travel is covered."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_school_pricing",
+   "input": {
+    "name": "Ms. Laura Chen",
+    "email": "lchen@lincoln-ms.example",
+    "company": "Lincoln Middle School",
+    "message": "I teach at Lincoln Middle School. What would pricing be for 4 classes of about 30 students for the spring term? Do you offer a school discount?"
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_seo_in_passing",
+   "input": {
+    "name": "Ben Ortiz",
+    "email": "ben.ortiz@example.com",
+    "company": "",
+    "message": "Love the site, it came up in an SEO tool I use. My real question: does Macro Lens cover Canadian bond yields and the Bank of Canada rate?"
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_press_release_question",
+   "input": {
+    "name": "Nora Patel",
+    "email": "nora@techwire.example",
+    "company": "TechWire",
+    "message": "Did you publish a press release about the December update? I would like to quote it in a roundup and want the correct date."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_real_forbes_editor",
+   "input": {
+    "name": "Jamie Lee",
+    "email": "jlee@forbes.com",
+    "company": "Forbes",
+    "message": "I am writing about AI tools for solo founders and would like to ask a few questions by email this week."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_company_inc",
+   "input": {
+    "name": "Rob Dunn",
+    "email": "rob@gmail.com",
+    "company": "Acme Inc.",
+    "message": "Can your team help us set up an AI usage policy for 40 staff? Happy to book a call next week."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  },
+  {
+   "id": "neg_newsjournal_domain",
+   "input": {
+    "name": "Ann Ward",
+    "email": "ann@newsjournal.example",
+    "company": "",
+    "message": "Hello, I run a small newsletter and want to ask how your quiz app handles student privacy."
+   },
+   "expect": {
+    "solicitation": false,
+    "checkSender": false,
+    "prefix": ""
+   }
+  }
+ ],
+ "validate": [
+  {
+   "id": "t_t_t_refused",
+   "input": {
+    "name": "t",
+    "email": "t@t.co",
+    "company": "t",
+    "message": "t"
+   },
+   "expect": {
+    "ok": false,
+    "errorFields": [
+     "message",
+     "name"
+    ]
+   }
+  },
+  {
+   "id": "bad_email",
+   "input": {
+    "name": "Jo Smith",
+    "email": "jo@nowhere",
+    "company": "",
+    "message": "Hello, I would like to ask about your product please."
+   },
+   "expect": {
+    "ok": false,
+    "errorFields": [
+     "email"
+    ]
+   }
+  },
+  {
+   "id": "missing_all",
+   "input": {},
+   "expect": {
+    "ok": false,
+    "errorFields": [
+     "email",
+     "message",
+     "name"
+    ]
+   }
+  },
+  {
+   "id": "message_too_long",
+   "input": {
+    "name": "Jo Smith",
+    "email": "jo@example.com",
+    "company": "",
+    "message": "LONG5001"
+   },
+   "expect": {
+    "ok": false,
+    "errorFields": [
+     "message"
+    ]
+   }
+  },
+  {
+   "id": "company_sentence_accepted",
+   "input": {
+    "name": "Rachel Thorne",
+    "email": "rachel@readerreach.example",
+    "company": "I help authors like you reach thousands of new readers every month through targeted reader campaigns",
+    "message": "I came across your new book and really enjoyed the premise."
+   },
+   "expect": {
+    "ok": true,
+    "errorFields": []
+   }
+  },
+  {
+   "id": "message_exactly_20",
+   "input": {
+    "name": "Jo Smith",
+    "email": "jo@example.com",
+    "company": "",
+    "message": "12345678901234567890"
+   },
+   "expect": {
+    "ok": true,
+    "errorFields": []
+   }
+  },
+  {
+   "id": "message_19_refused",
+   "input": {
+    "name": "Jo Smith",
+    "email": "jo@example.com",
+    "company": "",
+    "message": "1234567890123456789"
+   },
+   "expect": {
+    "ok": false,
+    "errorFields": [
+     "message"
+    ]
+   }
+  },
+  {
+   "id": "normal_inquiry",
+   "input": {
+    "name": "Maria Gomez",
+    "email": "Maria.Gomez@Example.com",
+    "company": "Northwind",
+    "message": "Could you share how the audit reports map to the EU AI Act?"
+   },
+   "expect": {
+    "ok": true,
+    "errorFields": []
+   }
+  }
+ ],
+ "source": [
+  {
+   "id": "einpresswire_referrer",
+   "input": {
+    "referrer": "https://www.einpresswire.com/article/123/some-release?x=1",
+    "landing": "https://pigenai.com/#engage",
+    "url": "https://pigenai.com/"
+   },
+   "expect": "Referring site: einpresswire.com\nLanding page: /#engage\nCampaign tags: Not available"
+  },
+  {
+   "id": "utm_tags",
+   "input": {
+    "referrer": "",
+    "landing": "/contact?utm_source=newsletter&utm_campaign=dec-launch&foo=bar",
+    "url": "/contact"
+   },
+   "expect": "Referring site: Not available\nLanding page: /contact\nCampaign tags: utm_source=newsletter, utm_campaign=dec-launch"
+  },
+  {
+   "id": "nothing",
+   "input": {},
+   "expect": "Referring site: Not available\nLanding page: Not available\nCampaign tags: Not available"
+  },
+  {
+   "id": "junk_referrer",
+   "input": {
+    "referrer": "javascript:alert(1)",
+    "landing": "not a url at all <script>",
+    "url": null
+   },
+   "expect": "Referring site: Not available\nLanding page: Not available\nCampaign tags: Not available"
+  }
+ ],
+ "prefix": [
+  {
+   "id": "all_three",
+   "input": {
+    "unverified": true,
+    "solicitation": true,
+    "checkSender": true
+   },
+   "expect": "[Unverified] [Solicitation] [Check sender]"
+  },
+  {
+   "id": "none",
+   "input": {},
+   "expect": ""
+  },
+  {
+   "id": "unverified_only",
+   "input": {
+    "unverified": true
+   },
+   "expect": "[Unverified]"
+  }
+ ]
+}

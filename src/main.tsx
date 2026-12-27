@@ -2,6 +2,9 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { captureSource } from './lib/formProtection';
+
+captureSource();
 
 // Stale-deploy recovery: after a new deploy, old hashed chunks are removed from
 // the server, so a tab still running the previous build fails to lazy-load a
