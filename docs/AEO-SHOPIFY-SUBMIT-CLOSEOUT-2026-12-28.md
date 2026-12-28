@@ -321,7 +321,7 @@ Steps 4 and 5 in section 4 now match Quillfen as it stands. They show the last c
 
 ## Privacy v3 is live
 
-The section "AEO Analyzers for Shopify" is on https://aeoanalyzers.com/privacy with the corrected storefront password line, and the page reads "Last updated: December 28, 2026". Deploy DEPLOY_ID from commit COMMIT_ID.
+The section "AEO Analyzers for Shopify" is on https://aeoanalyzers.com/privacy with the corrected storefront password line, and the page reads "Last updated: December 28, 2026". Deploy dpl_Dmf9KRwUwdPkhPkLHoTQEG1xrtod from commit 40e4628, READY. Checked from outside: the live page has the new section and the corrected line, and the old "one request" wording is gone. Every api/ route gave its usual response, and IndexNow accepted /privacy (HTTP 200).
 
 ## support@aeoanalyzers.com
 
