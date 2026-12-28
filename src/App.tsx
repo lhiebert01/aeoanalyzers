@@ -26,6 +26,7 @@ import IndexCoverageCard from './components/IndexCoverageCard';
 import SweepDashboard from './components/SweepDashboard';
 import { ScoreVsSweepCard, CrossLink } from './components/ScoreVsSweepCard';
 import { isAllZeroAnalysis, ALL_ZERO_BANNER } from './lib/inputSafety';
+import { scoreRows } from './lib/scoreRows';
 import { SCORE_VS_SWEEP } from './content/scoreVsSweep';
 import { getOrganizationJsonLd, getWebSiteJsonLd, getBreadcrumbJsonLd, getPricingJsonLd } from './lib/json-ld';
 
@@ -1636,21 +1637,24 @@ export default function App() {
                           </h3>
                         </div>
                         <div className="divide-y divide-zinc-100">
-                          {result.criteria.map((item, idx) => (
-                            <div key={idx} className="p-6 flex flex-col md:flex-row md:items-center gap-4">
+                          {/* Dec 28 2026: the same four rows as the Score Formula, out of 100, built
+                              by the shared scoreRows (also used by the Shopify app). */}
+                          {scoreRows(result).map((row) => (
+                            <div key={row.key} className="p-6 flex flex-col md:flex-row md:items-center gap-4">
                               <div className="md:w-1/4">
-                                <div className="text-sm font-bold text-zinc-900">{item.name}</div>
-                                <div className="flex items-center gap-1 mt-1">
+                                <div className="text-sm font-bold text-zinc-900">{row.label}</div>
+                                <div className="text-xs font-semibold text-zinc-800 mt-1">{row.score === null ? 'Not scored' : `${row.score} out of 100`}</div>
+                                <div className="flex items-center gap-1 mt-1" aria-hidden>
                                   {[...Array(10)].map((_, i) => (
-                                    <div 
-                                      key={i} 
-                                      className={`h-1.5 w-full rounded-full ${i < item.score ? 'bg-zinc-900' : 'bg-zinc-100'}`}
+                                    <div
+                                      key={i}
+                                      className={`h-1.5 w-full rounded-full ${row.score !== null && i < Math.round(row.score / 10) ? 'bg-zinc-900' : 'bg-zinc-100'}`}
                                     />
                                   ))}
                                 </div>
                               </div>
-                              <div className="flex-1 text-sm text-zinc-600">
-                                {item.feedback}
+                              <div className="flex-1 text-sm text-zinc-700">
+                                {row.notes.length === 0 ? null : row.notes.length === 1 ? row.notes[0] : <ul className="list-disc pl-5 space-y-1">{row.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
                               </div>
                             </div>
                           ))}

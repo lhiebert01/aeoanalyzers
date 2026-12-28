@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/geminiService';
 import { storeRecommendation, splitStoreWide } from '../lib/shopifyHtml';
 import { draftQuestions, type CatalogItem } from '../lib/shopifyQuestions';
+import { scoreRows } from '../lib/scoreRows';
 import { foundByName, isModelPrior } from '../lib/citationSweep';
 import { summarizeCheck, checkMarkdown } from '../lib/shopifyCheckSummary';
 import { call, idToken, toast } from './api';
@@ -19,6 +20,7 @@ interface Session {
   usage: { since: string; pages: number; checks: number; pagesCap: number; checksCap: number };
   plans: Record<'starter' | 'growth', { label: string; priceUsd: number; pagesPerPeriod: number; checksPerPeriod: number }>;
   trialDays: number; apiKey: string; embedHandle: string; noTrialTest?: boolean;
+  progress?: { audited: boolean; checked: boolean; published: boolean };
 }
 interface PageRow { url: string; type: string; title: string; handle?: string; productType?: string }
 interface AuditRow { url: string; title: string; type: string; status: 'waiting' | 'running' | 'done' | 'error'; result?: AnalysisResult; error?: string }
@@ -64,6 +66,9 @@ pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12
 .note{color:var(--muted);font-size:13px}
 .status{background:#eef3fb;border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px}.status p{margin:0;font-size:16px;font-weight:600;color:var(--ink)}.status p+p{margin-top:4px}
 .devtest{margin:16px 0 4px;border:2px dashed var(--warn);background:#fff6e5;border-radius:10px;padding:14px 16px}.devtest h3{margin:0 0 6px;font-size:15px;color:var(--ink)}.devtest p{margin:0 0 12px;color:var(--ink)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);text-decoration:underline;cursor:pointer}
+.card.notice{background:#fff6e5;border-color:var(--warn)}.card.notice p{margin:0;color:var(--ink)}
+.card.start{border-left:4px solid var(--accent)}
 .btn.big{font-size:15px;padding:11px 20px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .card.current{border:2px solid var(--accent)}.current-label{color:var(--accent);font-weight:700;font-size:13px;margin:0 0 6px}
 .err{color:var(--bad);font-weight:600}
@@ -106,10 +111,10 @@ export function ShopifyApp() {
         ))}
       </nav>
       {st.plan === 'none' && view !== 'overview' ? <PlanPicker s={s} /> : null}
-      {view === 'overview' && <Overview s={s} onPlan={load} />}
+      {view === 'overview' && <Overview s={s} onPlan={load} go={go} />}
       {Object.entries(running).some(([v, on]) => on && v !== view) && <p className="note" role="status">{running.check && view !== 'check' ? 'Your citation check is still running. ' : ''}{running.audit && view !== 'audit' ? 'Your audit is still running. ' : ''}Switching tabs does not stop it, and its results will be on its tab.</p>}
       {seen.has('audit') && st.plan !== 'none' && <div hidden={view !== 'audit'}><Audit s={s} password={password} setPassword={setPassword} onDone={load} onRunning={runningFor('audit')} /></div>}
-      {seen.has('data') && st.plan !== 'none' && <div hidden={view !== 'data'}><StructuredData s={s} password={password} /></div>}
+      {seen.has('data') && st.plan !== 'none' && <div hidden={view !== 'data'}><StructuredData s={s} password={password} visible={view === 'data'} /></div>}
       {seen.has('check') && st.plan !== 'none' && <div hidden={view !== 'check'}><Check s={s} onDone={load} onRunning={runningFor('check')} /></div>}
       {view === 'changes' && <Changes />}
     </Shell>
@@ -120,10 +125,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <><style>{CSS}</style><main className="wrap">{children}</main></>;
 }
 
-export function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
+export function Overview({ s, onPlan, go = () => {}, plansOpen = false }: { s: Session; onPlan: () => void; go?: (v: 'audit' | 'check' | 'data') => void; plansOpen?: boolean }) {
   const st = s.standing, u = s.usage;
+  const [showPlans, setShowPlans] = useState(plansOpen);
   if (st.plan === 'none') return <PlanPicker s={s} />;
   const win = usageWindow(st, u.since);
+  const next = nextStep(s);
   return (
     <>
       <div className="card">
@@ -139,6 +146,13 @@ export function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
         {win.reset && <p className="note">{win.reset}</p>}
         {st.inTrial && <p className="note">The free trial covers the audit of your home page and top five product pages. Citation checks and publishing begin when your paid plan starts.</p>}
       </div>
+      <div className="card start">
+        <h2>Start here</h2>
+        <p>{next.why}</p>
+        <button className="btn big" onClick={() => go(next.tab)}>{next.label}</button>
+        {next.note && <p className="note" style={{ marginTop: 8 }}>{next.note}</p>}
+      </div>
+      <DevTestBox s={s} />
       <div className="card">
         <h2>How it works</h2>
         <ol>
@@ -150,11 +164,40 @@ export function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
         <p className="note">To show published structured data on your storefront, turn on the app embed once in your theme editor: <a href={`https://${s.shop}/admin/themes/current/editor?context=apps&template=index&activateAppId=${s.apiKey}/${s.embedHandle}`} target="_top">open the theme editor with AEO structured data selected</a>.</p>
       </div>
       <div className="card" style={{ marginTop: 32 }}>
-        <h2>Manage your plan</h2>
-        <p>To change plans, choose one below.</p>
-        <PlanButtons s={s} onDone={onPlan} />
+        <button className="linkbtn" aria-expanded={showPlans} aria-controls="plan-cards" onClick={() => setShowPlans((x) => !x)}>{showPlans ? 'Hide plans' : 'Change plan'}</button>
+        {showPlans && <div id="plan-cards" style={{ marginTop: 12 }}><PlanButtons s={s} onDone={onPlan} devTest={false} /></div>}
       </div>
     </>
+  );
+}
+
+/** The one next step on the Overview, from what the store has done: audit, then check, then publish. */
+export function nextStep(s: Pick<Session, 'progress' | 'standing'>): { tab: 'audit' | 'check' | 'data'; label: string; why: string; note: string | null } {
+  const p = s.progress || { audited: false, checked: false, published: false };
+  if (!p.audited) return { tab: 'audit', label: 'Run your audit', why: 'Score your home page and top products, with the reasons behind each score.', note: null };
+  if (!p.checked) return { tab: 'check', label: 'Run a citation check', why: 'Ask the answer engines your buyers\u2019 questions and see whether your store is named.', note: s.standing.inTrial ? 'Citation checks begin when your paid plan starts.' : null };
+  return { tab: 'data', label: 'Review structured data', why: 'Review the Product, Organization and FAQ structured data built from your store, and publish the blocks you approve.', note: s.standing.rules.canPublish ? null : 'Publishing begins when your paid plan starts.' };
+}
+
+/** Development stores only (noTrialTest), and only before a paid plan with no trial. */
+function DevTestBox({ s }: { s: Session }) {
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState<string | null>(null);
+  if (!s.noTrialTest || !(s.standing.plan === 'none' || s.standing.inTrial)) return null;
+  const start = async () => {
+    setBusy(true); setE(null);
+    try {
+      const { confirmationUrl } = await call<{ confirmationUrl: string }>('subscribe', { plan: 'starter', trial: false });
+      window.open(confirmationUrl, '_top');
+    } catch (x: any) { setE(x.message); setBusy(false); }
+  };
+  return (
+    <section className="devtest" aria-labelledby="devtest-title">
+      <h3 id="devtest-title">For testing on a development store</h3>
+      <p>The free trial covers the audit only. To test citation checks and publishing now, start the Starter plan without the trial. This is a test charge and nothing is billed.</p>
+      <button className="btn big" disabled={busy} onClick={start}>{busy ? 'Opening Shopify\u2026' : 'Start Starter now, without the trial'}</button>
+      {e && <p className="err">{e}</p>}
+    </section>
   );
 }
 
@@ -168,7 +211,7 @@ function PlanPicker({ s }: { s: Session }) {
   );
 }
 
-function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
+function PlanButtons({ s, onDone, devTest = true }: { s: Session; onDone?: () => void; devTest?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [e, setE] = useState<string | null>(null);
   const choose = async (plan: 'starter' | 'growth', trial = true) => {
@@ -200,13 +243,7 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
           );
         })}
       </div>
-      {s.noTrialTest && (s.standing.plan === 'none' || s.standing.inTrial) && (
-        <section className="devtest" aria-labelledby="devtest-title">
-          <h3 id="devtest-title">For testing on a development store</h3>
-          <p>The free trial covers the audit only. To test citation checks and publishing now, start the Starter plan without the trial. This is a test charge and nothing is billed.</p>
-          <button className="btn big" disabled={!!busy} onClick={() => choose('starter', false)}>{busy === 'starter' ? 'Opening Shopify…' : 'Start Starter now, without the trial'}</button>
-        </section>
-      )}
+      {devTest && <DevTestBox s={s} />}
       {e && <p className="err">{e}</p>}
       <p className="note">Charges are made by Shopify and appear on your Shopify bill. Monthly caps are hard limits: nothing runs past them.</p>
       <p className="note">After you approve a plan in Shopify, it can take a few seconds to show here. If you still see your old plan, reload the app.</p>
@@ -313,8 +350,14 @@ function AuditResult({ r, trial, hide }: { r: AnalysisResult; trial: boolean; hi
       {b && <p className="note">Entity {b.entity} · Content density {b.density} · Clarity {b.clarity} · Structure {b.structure}</p>}
       <p>{r.summary}</p>
       <table>
-        <thead><tr><th>What was checked</th><th>Score</th><th>Why</th></tr></thead>
-        <tbody>{(r.criteria || []).map((c) => <tr key={c.name}><td>{c.name}</td><td>{c.score}</td><td>{c.feedback}</td></tr>)}</tbody>
+        <thead><tr><th>What was checked</th><th>Score (out of 100)</th><th>Why</th></tr></thead>
+        <tbody>{scoreRows(r).map((row) => (
+          <tr key={row.key}>
+            <td>{row.label}</td>
+            <td>{row.score === null ? 'Not scored' : row.score}</td>
+            <td>{row.notes.length > 1 ? <ul style={{ margin: 0, paddingLeft: 18 }}>{row.notes.map((n, i) => <li key={i}>{n}</li>)}</ul> : row.notes[0] || ''}</td>
+          </tr>
+        ))}</tbody>
       </table>
       {trial
         ? <p className="note">Recommended fixes for this page are included once your paid plan starts.</p>
@@ -325,15 +368,23 @@ function AuditResult({ r, trial, hide }: { r: AnalysisResult; trial: boolean; hi
 
 interface Proposal { kind: 'organization' | 'product' | 'faq'; target: string; title: string; jsonld: Record<string, unknown>; themeHas: boolean | null; published: boolean }
 
-function StructuredData({ s, password }: { s: Session; password: string }) {
+function StructuredData({ s, password, visible = true }: { s: Session; password: string; visible?: boolean }) {
   const [list, setList] = useState<Proposal[] | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [loadedWith, setLoadedWith] = useState<string | null>(null);
   const [canPublish, setCanPublish] = useState(false);
   const [e, setE] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [approved, setApproved] = useState<Record<string, boolean>>({});
-  const load = () => call<{ proposals: Proposal[]; canPublish: boolean }>('proposals', { password: password.trim() || undefined })
-    .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); }).catch((x) => setE(x.message));
-  useEffect(() => { load(); }, []);
+  const load = () => {
+    const pw = password.trim();
+    setLoadedWith(pw);
+    return call<{ proposals: Proposal[]; canPublish: boolean; locked?: boolean }>('proposals', { password: pw || undefined })
+      .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); setLocked(!!d.locked); }).catch((x) => setE(x.message));
+  };
+  // Load when the tab is first shown, and again whenever it is shown with a different storefront
+  // password, so what the theme already publishes is checked with the password typed on the Audit tab.
+  useEffect(() => { if (visible && loadedWith !== password.trim()) load(); }, [visible, password]);
   const act = async (p: Proposal, action: 'publish' | 'unpublish') => {
     const id = `${p.kind}:${p.target}`;
     setBusy(id); setE(null);
@@ -355,6 +406,11 @@ function StructuredData({ s, password }: { s: Session; password: string }) {
         {e && <p className="err">{e}</p>}
       </div>
       {!list && !e && <div className="card"><p>Building the blocks from your store…</p></div>}
+      {list && locked && (
+        <div className="card notice" role="status">
+          <p><strong>Your storefront is password protected, so the app could not check which structured data your theme already publishes.</strong> Type your storefront password on the Audit tab, then come back to this tab and the list is checked again.</p>
+        </div>
+      )}
       {list && !list.length && <div className="card"><p>No blocks could be built yet. Add a published product to your store and come back.</p></div>}
       {list?.map((p) => {
         const id = `${p.kind}:${p.target}`;
@@ -365,7 +421,9 @@ function StructuredData({ s, password }: { s: Session; password: string }) {
               {p.published ? <span className="pill ok">Published by this app</span> : <span className="pill">Not published</span>}
               {p.themeHas === true && <span className="pill warn">Your theme already publishes this type</span>}
               {p.themeHas === false && <span className="pill">Missing from this page</span>}
+              {p.themeHas === null && p.kind !== 'faq' && <span className="pill">Theme not checked</span>}
             </div>
+            {p.themeHas === true && <p className="note">Your theme already prints {p.kind === 'organization' ? 'Organization' : 'Product'} structured data on this page. Publishing this block adds a second {p.kind === 'organization' ? 'Organization' : 'Product'} block next to it. Publish it only if you want this version as well; otherwise the theme's block is enough.</p>}
             <details style={{ marginTop: 8 }}><summary>Preview the exact JSON-LD</summary><pre>{JSON.stringify(p.jsonld, null, 2)}</pre></details>
             {p.published
               ? <button className="btn secondary" disabled={busy === id} onClick={() => act(p, 'unpublish')}>{busy === id ? 'Removing…' : 'Remove from my store'}</button>

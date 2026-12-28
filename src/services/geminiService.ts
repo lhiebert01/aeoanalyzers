@@ -8,6 +8,7 @@ import {
   stripUngroundedNumbers,
   conditionalizeMetricInstruction,
 } from "../lib/claimsSafety";
+import { neutralTone } from "../lib/neutralTone";
 import { extractJsonLdNodes, extractTruthRecord } from "../lib/truthRecord";
 import { generateSchema } from "../lib/schemaGenerator";
 import { detectFirstPersonBlank } from "../lib/personIdentity";
@@ -365,6 +366,8 @@ export async function analyzeWebsite(url: string, html: string, crawler?: Crawle
     - score: Overall AEO score (0-100). MUST equal: entity*0.3 + density*0.3 + clarity*0.2 + structure*0.2 (rounded).
     - summary: Executive summary for a CMO.
     - criteria: Array of {name, score (0-10), feedback}.
+
+    WORDING ABOUT THE SITE: neutral and constructive. Describe what the page has and what to add next. Never write "suffers from", "severely", "fluff", "poor", "terrible" or similar judgments of the owner's work.
     - recommendations: List of specific, actionable steps.
     - citationProbability: A 0-100 TECHNICAL-READINESS score for citation on the site's core topic — how well-structured/extractable the page is for an answer engine. This is a readiness estimate, NOT a measured or guaranteed real-world citation rate (a live Citation Sweep measures the actual rate). Do not present it as odds that the site will be cited.
     - schemaSnippet: A COMPLETE, ready-to-deploy JSON-LD block using ONLY values that literally appear on the page (no inferred names). Use @type Organization with name, url, and logo (use actual logo URL if found in the HTML, otherwise use a placeholder path). Include hasOfferCatalog with @type OfferCatalog listing ONLY user-facing services — things a customer can actually sign up for, buy, or use (a dedicated page, a CTA, or something the hero says you "get"). DO NOT list internal architecture as services (anything named "...Layer", "...Engine", "...Framework", "...Model", "...Pipeline", "...System" is internal, not a buyable service). List AT MOST 4 offers; if the page has more user-facing services, keep the 4 strongest. Each item MUST have a "name" using industry-standard terminology and a "description" with technical specifics drawn from the page (not marketing adjectives, not invented specs). Include areaServed. Output valid JSON only (no script tags).
@@ -613,7 +616,7 @@ export async function analyzeWebsite(url: string, html: string, crawler?: Crawle
 
     META DESCRIPTION REWRITE (metaDescriptionRewrite object):
     - current: Extract the actual meta description from the page (or note if missing)
-    - suggested: Rewrite it to replace marketing fluff with technical specifics, keeping under 160 characters
+    - suggested: Rewrite it to replace general marketing wording with technical specifics, keeping under 160 characters
 
     ${isEditorial ? `SCHEMA-DENSITY RECOMMENDATIONS (schemaDensityRecommendations array) — REQUIRED for this editorial/news site:
     This site's voice is a moat. DO NOT propose prose rewrites. Instead, recommend 4-6 STRUCTURED DATA additions that raise AEO without touching the prose. Each item: {schemaType (e.g. "FAQPage", "NewsArticle", "Person", "ProfilePage", "BreadcrumbList"), reason (why it helps for this specific site), benefit (the concrete AEO outcome)}. Return contentRewrites as an EMPTY array — voice rewrites are forbidden for editorial brands.`
@@ -1158,6 +1161,14 @@ export function applyAccuracyGuards(
     for (const item of result.implementationChecklist) if (item && typeof item.action === 'string') item.action = qualifyVerificationItem(item.action);
   }
   if (Array.isArray(result.recommendations)) result.recommendations = result.recommendations.map((r) => (typeof r === 'string' ? qualifyVerificationItem(r) : r));
+
+  // Dec 28 2026: wording about the owner's own site stays neutral and constructive (both products).
+  if (typeof result.summary === 'string') result.summary = neutralTone(result.summary);
+  if (Array.isArray(result.criteria)) for (const c of result.criteria) if (c && typeof c.feedback === 'string') c.feedback = neutralTone(c.feedback);
+  if (Array.isArray(result.recommendations)) result.recommendations = result.recommendations.map((r) => (typeof r === 'string' ? neutralTone(r) : r));
+  if (Array.isArray(result.implementationChecklist)) {
+    for (const item of result.implementationChecklist) if (item && typeof item.action === 'string') item.action = neutralTone(item.action);
+  }
 
   return result;
 }

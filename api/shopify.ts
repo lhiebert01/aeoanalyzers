@@ -70,6 +70,10 @@ export function isDevStore(shop: string, info: any, list = process.env.SHOPIFY_N
   return list.split(',').map((x) => x.trim()).filter(Boolean).includes(shop) || info?.plan?.partnerDevelopment === true;
 }
 
+/** The page without this app's own blocks (data-aeo-analyzers), so "the theme already publishes this
+ *  type" never counts a block the app itself printed. */
+export const themeOnly = (html: string) => html.replace(/<script\b[^>]*\bdata-aeo-analyzers=[^>]*>[\s\S]*?<\/script>/gi, '');
+
 const storeUrl = (info: any) => String(info?.primaryDomain?.url || info?.url || '').replace(/\/+$/, '');
 
 /** The page belongs to this store: its primary domain or its myshopify domain. */
@@ -214,6 +218,19 @@ async function buildBlock(c: Ctx, info: any, kind: string, target: string, passw
   return null;
 }
 
+/** Has this store ever audited a page, run a citation check, published a block? Any failure reads as
+ *  "not yet", which only changes the suggested next step on the Overview. */
+async function progressOf(shop: string): Promise<{ audited: boolean; checked: boolean; published: boolean }> {
+  const q = encodeURIComponent(shop);
+  const any = (path: string) => db(path).then((r: any) => Array.isArray(r) && r.length > 0).catch(() => false);
+  const [audited, checked, published] = await Promise.all([
+    any(`shopify_audits?shop=eq.${q}&select=created_at&limit=1`),
+    any(`shopify_checks?shop=eq.${q}&select=created_at&limit=1`),
+    any(`shopify_changes?shop=eq.${q}&action=eq.published&select=created_at&limit=1`),
+  ]);
+  return { audited, checked, published };
+}
+
 async function usage(c: Ctx) {
   const since = periodStart(c.st, c.sub?.createdAt);
   const [pages, checks] = await Promise.all([countSince(c.shop, 'page_audit', since), countSince(c.shop, 'citation_check', since)]);
@@ -260,6 +277,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           // Development stores only (isDevStore): lets a test, or a Shopify reviewer, start a paid test
           // plan without the trial, so citation checks and publishing can be tested. False for real stores.
           noTrialTest: isDevStore(c.shop, info),
+          // What the store has done so far, for the Overview's one next step. Read only.
+          progress: await progressOf(c.shop),
         });
 
       case 'products': {
@@ -312,14 +331,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const n = Math.max(1, Math.min(c.st.rules.pagesPerPeriod - 1, 49));
         const products = await topProducts(c, info, n);
         const out: any[] = [];
-        const homeTypes = homeHtml ? [...existingJsonLdTypes(homeHtml)] : null;
-        out.push({ kind: 'organization', target: 'home', title: 'Your store (Organization)', jsonld: organizationJsonLd(si), themeHas: homeTypes ? homeTypes.includes('Organization') : null, published: !!info.metafield?.id });
+        const homeTypes = homeHtml ? [...existingJsonLdTypes(themeOnly(homeHtml))] : null;
+        out.push({ kind: 'organization', target: 'home', title: 'Your store (Organization)', jsonld: organizationJsonLd(si), themeHas: homeTypes ? (homeTypes.includes('Organization') || homeTypes.includes('OnlineStore')) : null, published: !!info.metafield?.id });
         for (const p of products) {
           const ld = productJsonLd(p, si);
           if (!ld) continue;
           let types: string[] | null = null;
-          try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(r.html)]; } catch { types = null; }
-          out.push({ kind: 'product', target: p.handle, title: p.title, jsonld: ld, themeHas: types ? types.includes('Product') : null, published: p.published });
+          try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(themeOnly(r.html))]; } catch { types = null; }
+          out.push({ kind: 'product', target: p.handle, title: p.title, jsonld: ld, themeHas: types ? (types.includes('Product') || types.includes('ProductGroup')) : null, published: p.published });
         }
         const pagesData = await adminGraphql(c.shop, c.token, PAGES_QUERY, { q: 'published_status:published' }).catch(() => null);
         for (const pg of pagesData?.pages?.nodes || []) {
