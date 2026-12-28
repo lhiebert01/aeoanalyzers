@@ -15,6 +15,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { GoogleGenAI } from '@google/genai';
 import { SWEEP_GEMINI_MODELS } from './ai-models.js';
+import { chunkAddress, grokCited } from '../../src/lib/sourceDisplay.js';
 
 export type Engine = 'claude' | 'openai' | 'perplexity' | 'gemini' | 'grok';
 
@@ -195,10 +196,14 @@ async function askGrok(query: string): Promise<EngineAnswer> {
   });
   const truncated = resp.status === 'incomplete' && resp.incomplete_details?.reason === 'max_output_tokens';
   const transcript = (resp.output_text || '').trim();
-  const sources: string[] = [];
-  for (const item of resp.output || []) for (const c of item.content || []) for (const a of c.annotations || []) if (a?.url) sources.push(a.url);
-  for (const c of resp.citations || []) { const u = typeof c === 'string' ? c : c?.url; if (u) sources.push(u); }
-  const searchInvoked = sources.length > 0 || (resp.output || []).some((i: any) => /search/.test(String(i?.type || '')));
+  // xAI: annotations are the sources the answer cites inline; `citations` lists every page it
+  // consulted ("not every URL in this list will necessarily be directly referenced"). Keep the cited
+  // ones; with none inline, the first 10 consulted (Dec 28 2026: answers listed 60 to 100).
+  const annotated: string[] = [], consulted: string[] = [];
+  for (const item of resp.output || []) for (const c of item.content || []) for (const a of c.annotations || []) if (a?.url) annotated.push(a.url);
+  for (const c of resp.citations || []) { const u = typeof c === 'string' ? c : c?.url; if (u) consulted.push(u); }
+  const sources = grokCited(annotated, consulted);
+  const searchInvoked = annotated.length + consulted.length > 0 || (resp.output || []).some((i: any) => /search/.test(String(i?.type || '')));
   const u = resp.usage || {};
   // xAI returns the BILLED cost: usage.cost_in_usd_ticks, 1 USD = 1e10 ticks (13 Oct 2026: 439,740,000
   // ticks = $0.044 for one answer with three web searches). Use it; the token estimate is only a fallback.
@@ -268,7 +273,16 @@ async function askGemini(query: string): Promise<EngineAnswer> {
       const transcript = (resp.text || '').trim();
       const grounding = resp.candidates?.[0]?.groundingMetadata;
       const chunks = grounding?.groundingChunks || [];
-      const sources: string[] = chunks.map((c: any) => c.web?.uri).filter(Boolean);
+      // Each chunk's uri is a Google redirect. Store the real address: follow the redirect once
+      // (no body read, 3 s each, all at once), else the chunk's domain title, else the redirect.
+      const sources: string[] = await Promise.all(chunks.filter((c: any) => c.web?.uri).map(async (c: any) => {
+        let resolved: string | null = null;
+        try {
+          const r = await fetch(c.web.uri, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(3000) });
+          resolved = r.headers.get('location');
+        } catch { resolved = null; }
+        return chunkAddress(c.web.uri, c.web.title, resolved);
+      }));
       // groundingMetadata is present only when Google Search grounding actually ran.
       const searchInvoked = !!grounding || sources.length > 0;
       const um = resp.usageMetadata || {};

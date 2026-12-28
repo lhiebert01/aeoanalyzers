@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { sourceLabel, firstSources } from '../lib/sourceDisplay';
 import { Type } from '@google/genai';
 import { Play, Loader2, Bot, Trophy, AlertTriangle, ChevronDown, ChevronRight, ArrowLeft, DollarSign, Search, Download, ChevronsUpDown, Sparkles, RotateCcw, Pencil, ShieldAlert, ShieldCheck, Lock } from 'lucide-react';
 import { aggregateAuthorityGap, type AuthorityGapReport } from '../lib/authorityGap';
@@ -1765,7 +1766,7 @@ export default function SweepDashboard({ onUpgrade, isAdmin, isPaidUser, planPan
                     <div className="px-4 pb-3 text-sm text-zinc-700 whitespace-pre-wrap break-words border-t border-zinc-100 pt-2">
                       {r.transcript || '(no answer)'}
                       {r.sources?.length > 0 && (
-                        <div className="mt-2 text-xs text-zinc-400 break-all">Sources: {r.sources.join(' · ')}</div>
+                        <div className="mt-2 text-xs text-zinc-600 break-all">Sources: {firstSources(r.sources).shown.map(sourceLabel).join(' · ')}{firstSources(r.sources).more > 0 ? `, and ${firstSources(r.sources).more} more` : ''}</div>
                       )}
                     </div>
                   )}

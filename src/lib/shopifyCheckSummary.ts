@@ -2,6 +2,7 @@
 // sources. No model writes it, so it can state nothing the check did not record. Import-free
 // apart from the shared scoring rules, so the table, the labels and the summary never disagree.
 import { foundByName, isModelPrior } from './citationSweep';
+import { firstSources, isGoogleRedirect, sourceLabel } from './sourceDisplay';
 
 export interface SummaryRun {
   engine: string; query: string; queryType: string; cited?: boolean; domainCited?: boolean; siteNotFound?: boolean;
@@ -17,6 +18,18 @@ function host(u: string): string | null {
     const h = new URL(u).hostname.replace(/^www\./, '').toLowerCase();
     return /(^|\.)vertexaisearch\.cloud\.google\.com$/.test(h) ? null : h; // a redirect host, not a source
   } catch { return null; }
+}
+
+/** Dec 28 2026 ruling: an answer to a by-name question that says the store cannot be found, is not
+ *  real, or does not exist is "does not find your store", even when it then names a near match.
+ *  "Uses the name" is kept for an answer that states what the store is and gets it wrong. */
+export const STATES_NOT_FOUND = /(could ?n[\u2019']?t find|couldn.t find|could not find|unable to (?:find|locate|verify)|can(?:no|[\u2019']?)t find|no (?:specific |credible |real(?:-world)? |verifiable )?(?:information|results?|reviews?|record|listing|company|product|brand|business|retailer|shop|store|website)s?\b[^.]{0,80}?\b(?:appears?|surfaced|found|exists?|called|named|by that name)|(?:does not|doesn[\u2019']?t|did not|didn[\u2019']?t) (?:appear|seem|exist|show up)|(?:is|was) not (?:a |an )?(?:real|recognized|recognised|established|verifiable|known|registered|legitimate)|not (?:a |an )?(?:real|recognized|verifiable|established)[- ](?:world )?(?:company|brand|retailer|shop|store|business|product)|no (?:such|real) (?:company|brand|retailer|shop|store|business|product)|doesn[\u2019']?t have (?:any )?information|(?:do not|don[\u2019']?t) have (?:any )?(?:specific )?information|found no (?:credible|information|results?|record|evidence))/i;
+
+/** One rule for the by-name labels and the summary line. */
+export function byNameOutcome(r: SummaryRun): 'found' | 'not-found' | 'name-wrong' {
+  if (foundByName(r)) return 'found';
+  if (r.siteNotFound || STATES_NOT_FOUND.test(r.transcript || '')) return 'not-found';
+  return r.cited ? 'name-wrong' : 'not-found';
 }
 
 const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -35,7 +48,7 @@ export function summarizeCheck(runs: SummaryRun[], storeHost?: string): CheckSum
   const branded = ok.filter((r) => r.queryType === 'branded');
   const buyer = ok.filter((r) => r.queryType !== 'branded' && !isModelPrior(r as any));
   const found = branded.filter((r) => foundByName(r));
-  const nameOnly = branded.filter((r) => !foundByName(r) && r.cited);
+  const nameOnly = branded.filter((r) => byNameOutcome(r) === 'name-wrong');
   const recommended = buyer.filter((r) => r.cited);
   const ownSite = ok.filter((r) => r.domainCited);
   const engines = (xs: SummaryRun[]) => [...new Set(xs.map((r) => nameOf(r.engine)))];
@@ -58,7 +71,7 @@ export function summarizeCheck(runs: SummaryRun[], storeHost?: string): CheckSum
   const tally = new Map<string, number>();
   const own = storeHost ? storeHost.replace(/^www\./, '').toLowerCase() : '';
   for (const r of buyer) {
-    for (const h of new Set((r.sources || []).map(host).filter((x): x is string => !!x && x !== own))) tally.set(h, (tally.get(h) || 0) + 1);
+    for (const h of new Set(firstSources(r.sources).shown.map(host).filter((x): x is string => !!x && x !== own))) tally.set(h, (tally.get(h) || 0) + 1);
   }
   const topSources = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([h, n]) => ({ host: h, answers: n }));
   return { lines, topSources };
@@ -72,7 +85,10 @@ export function checkMarkdown(store: string, when: string, runsPerQuery: number,
   out.push('## Every answer', '');
   for (const r of runs) {
     out.push(`### ${nameOf(r.engine)}: ${r.query}`, '', (r.transcript || '').trim() || '(no answer)', '');
-    if (r.sources?.length) out.push('Sources:', ...r.sources.map((u) => `- ${u}`), '');
+    if (r.sources?.length) {
+      const f = firstSources(r.sources);
+      out.push('Sources:', ...f.shown.map((u) => `- ${isGoogleRedirect(u) ? sourceLabel(u) : u}`), ...(f.more ? [`- and ${f.more} more`] : []), '');
+    }
   }
   return out.join('\n');
 }

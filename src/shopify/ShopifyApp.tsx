@@ -9,8 +9,9 @@ import { analyzeWebsite, setLlmAuth, type AnalysisResult } from '../services/gem
 import { storeRecommendation, splitStoreWide } from '../lib/shopifyHtml';
 import { draftQuestions, type CatalogItem } from '../lib/shopifyQuestions';
 import { scoreRows } from '../lib/scoreRows';
+import { sourceLabel, firstSources } from '../lib/sourceDisplay';
 import { foundByName, isModelPrior } from '../lib/citationSweep';
-import { summarizeCheck, checkMarkdown } from '../lib/shopifyCheckSummary';
+import { summarizeCheck, checkMarkdown, byNameOutcome } from '../lib/shopifyCheckSummary';
 import { call, idToken, toast } from './api';
 
 type View = 'overview' | 'audit' | 'data' | 'check' | 'changes';
@@ -586,8 +587,9 @@ function runLabel(x: Run): string {
   if (x.errored || /^\s*\[error:/i.test(x.transcript || '')) return 'call failed, not counted';
   if (x.truncated) return 'answer was cut off, not counted';
   if (x.queryType === 'branded') {
-    if (foundByName(x)) return 'finds your store and points to your site';
-    return x.cited ? 'uses the name but does not point to your site' : 'does not find your store';
+    const o = byNameOutcome(x);
+    if (o === 'found') return 'finds your store and points to your site';
+    return o === 'name-wrong' ? 'uses the name but does not point to your site' : 'does not find your store';
   }
   if (isModelPrior(x as any)) return 'answered without a web search, not counted';
   return x.cited ? 'recommends your store' : 'does not recommend your store';
@@ -653,7 +655,7 @@ function CheckView({ r, store, storeUrl }: { r: CheckResult; store: string; stor
           <details key={i} style={{ margin: '6px 0' }}>
             <summary>{ENGINE[x.engine] || x.engine}: {x.query} ({runLabel(x)})</summary>
             <pre style={{ whiteSpace: 'pre-wrap' }}>{x.transcript}</pre>
-            {x.sources?.length ? <><div className="note">Sources the engine cited</div><ul>{x.sources.slice(0, 20).map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer noopener">{u}</a></li>)}</ul></> : <p className="note">No sources listed.</p>}
+            {x.sources?.length ? <><div className="note">Sources the engine cited</div><ul>{firstSources(x.sources).shown.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer noopener">{sourceLabel(u)}</a></li>)}</ul>{firstSources(x.sources).more > 0 && <p className="note">and {firstSources(x.sources).more} more</p>}</> : <p className="note">No sources listed.</p>}
           </details>
         ))}
       </div>
