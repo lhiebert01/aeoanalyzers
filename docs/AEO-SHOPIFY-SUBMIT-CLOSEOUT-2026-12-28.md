@@ -5,7 +5,7 @@ subtitle: "WO-AEO-SHOPIFY-SUBMIT-001 Rev B · December 28, 2026 · for one appro
 
 # 1. Every item
 
-Deploy for this order: commit DEPLOY_COMMIT, deployment DEPLOY_ID (READY). Earlier deploys today count as done under decision 4: 48ec5fc, 2f6b725, 7e3980b and 2b832bd.
+Deploy for this order: commit ae4fe43, deployment dpl_86o1dAVfenH4MB89GyvJ3amMYEMM (READY). Earlier deploys today count as done under decision 4: 48ec5fc, 2f6b725, 7e3980b and 2b832bd.
 
 | Item | Status | How I checked |
 |---|---|---|
