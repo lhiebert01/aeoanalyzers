@@ -954,7 +954,7 @@ export default function App() {
               />
               <div className="prose prose-zinc prose-sm md:prose-base max-w-none bg-white border border-zinc-200 rounded-[3rem] p-10 md:p-16 shadow-sm">
                 <h1 className="text-4xl md:text-6xl font-bold mb-8 tracking-tight">Privacy Policy</h1>
-                <p className="text-zinc-500 font-mono uppercase tracking-widest text-xs mb-12">Last updated: December 27, 2026</p>
+                <p className="text-zinc-500 font-mono uppercase tracking-widest text-xs mb-12">Last updated: December 28, 2026</p>
 
                 <section className="space-y-8">
                   <div>
@@ -1003,6 +1003,30 @@ export default function App() {
                     <p className="text-zinc-600 leading-relaxed mt-4">
                       Contact form: to stop floods we count messages for one hour with a one-way code made from your IP address; the IP address itself is not stored. The message we receive also names the website that sent you to us (its name only), the first page you opened here and any campaign tags in that page&rsquo;s address. Your browser keeps those two details in session storage until you close the tab. No cookie is set for this, and the message itself is not written to our server logs.
                     </p>
+                  </div>
+
+                  {/* Privacy v3, Shopify section: approved by the founder Dec 28 2026 with the corrected storefront password line. */}
+                  <div id="shopify">
+                    <h2 className="text-2xl font-bold mb-4 text-zinc-900">AEO Analyzers for Shopify</h2>
+                    <div className="space-y-4 text-zinc-600 leading-relaxed">
+                      <p><strong className="text-zinc-900">What the app can read.</strong> The app asks Shopify for two permissions: reading products and reading store content. It doesn&rsquo;t ask for customers, orders or payment details, and it never sees them.</p>
+                      <p><strong className="text-zinc-900">Your storefront password.</strong> If your store is password protected, you can type its storefront password in the app so it can read your pages. The app sends it only to your own store, and only to open the pages you ask it to read. It stays in the open app page until you close or reload the app, so you don&rsquo;t have to type it again for each page. It is never saved: not in our database, not in our logs and not in your browser&rsquo;s storage.</p>
+                      <p><strong className="text-zinc-900">What we store, and why.</strong></p>
+                      <ul className="list-disc pl-6 space-y-2">
+                        <li>Your store&rsquo;s Shopify address, name, plan and the access token Shopify issues to the app, so the app can work for you.</li>
+                        <li>A count of the pages you audit and the citation checks you run, so your plan&rsquo;s monthly limits can be applied.</li>
+                        <li>Your audit scores and advice, so you can see them again.</li>
+                        <li>Each citation check: the questions you asked, the answers the engines gave and the sources they cited, so you can read and download the results.</li>
+                        <li>A log of structured data you publish or remove, with the date of each change.</li>
+                      </ul>
+                      <p><strong className="text-zinc-900">Structured data you publish.</strong> When you approve a block, the app saves it in your store as app data. It appears on your storefront only while the AEO structured data switch is on in your theme. You can remove any block in the app at any time.</p>
+                      <p><strong className="text-zinc-900">How long we keep it.</strong> We keep it while the app is installed. When you uninstall, we erase the store&rsquo;s access tokens at once. Shopify then sends us an erase request 48 hours later, and we delete everything we hold for your store, including stored answers.</p>
+                      <p><strong className="text-zinc-900">Who processes it.</strong> Your store&rsquo;s public pages are scored by a language model, either Google Gemini, OpenAI or Anthropic. Your check questions are sent to the answer engines in your plan: ChatGPT (OpenAI), Claude (Anthropic), Perplexity, Gemini (Google) and Grok (xAI). We store the answers they return. Our database and hosting are provided by Supabase and Vercel.</p>
+                      <p><strong className="text-zinc-900">Training.</strong> We do not use your store&rsquo;s data to train any model. The business terms of OpenAI (ChatGPT), Anthropic (Claude) and Perplexity say they don&rsquo;t train their models on content sent through their APIs. Google&rsquo;s terms say the same for paid Gemini API use. We have not confirmed xAI&rsquo;s terms for Grok, so we make no statement about how xAI uses what Grok is sent.</p>
+                      <p><strong className="text-zinc-900">Email and reviews.</strong> We don&rsquo;t email merchants without consent, and we don&rsquo;t offer anything in exchange for reviews.</p>
+                      <p><strong className="text-zinc-900">Billing.</strong> All charges are made by Shopify and appear on your Shopify bill. We never see your payment details.</p>
+                      <p><strong className="text-zinc-900">Requests.</strong> Shopify forwards data requests and erase requests to us, and we answer them. The app holds no customer data, so a customer request has nothing to return or erase.</p>
+                    </div>
                   </div>
                 </section>
 

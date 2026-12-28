@@ -244,5 +244,5 @@ describe('screen — the same split and the Record panel render', () => {
     expect(open).toContain('Mark done');
     expect(open).toContain('Add your own');
     expect(open).toContain('Outreach');
-  });
+  }, 20_000); // Dec 28 2026: two cold dynamic component imports pass 5 s under full-suite load; alone it runs in under 1 s.
 });

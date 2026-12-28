@@ -246,7 +246,7 @@ Why: Shopify reviews only what is in the listing and the review form, so each fi
 # 8. Flags
 
 1. **Grok model.** Switch Grok from grok-4.7 to grok-4.3, a setting with no code change? On one by-name question it cost about a quarter as much and gave a similar answer. It changes the Grok series on web sweeps from that date, which the reports would note. Recommended default: yes, after one comparison check.
-2. **Privacy v3.** Publish it as written? Recommended default: yes.
+2. **Privacy v3.** Publish it as written? Recommended default: yes. Answered December 28: yes, published (section 10).
 3. **xAI training sentence.** Keep "We have not confirmed xAI's terms for Grok" until you read them? Recommended default: yes.
 4. **Free trial length.** Keep 7 days (Shopify suggests 14 but does not require it)? Recommended default: yes, keep 7.
 5. **App icon.** Use the chip mark icon made today? Recommended default: yes.
@@ -316,3 +316,35 @@ Steps 4 and 5 in section 4 now match Quillfen as it stands. They show the last c
 ## Flag 8
 
 **Support mailbox.** Create support@aeoanalyzers.com forwarding to your inbox before you submit? Recommended default: yes. If no, use press@aeoanalyzers.com in the support email field.
+
+# 10. December 28, evening
+
+## Privacy v3 is live
+
+The section "AEO Analyzers for Shopify" is on https://aeoanalyzers.com/privacy with the corrected storefront password line, and the page reads "Last updated: December 28, 2026". Deploy DEPLOY_ID from commit COMMIT_ID.
+
+## support@aeoanalyzers.com
+
+Not set up yet. It needs one step from you first. The domain has no mail servers at all, so it receives no mail today. That includes press@aeoanalyzers.com, which the site and the press releases publish. A forwarding address needs a forwarding service. The free plan of ImprovMX forwards without creating a mailbox and keeps your Gmail address out of public DNS.
+
+1. Go to https://improvmx.com and sign up with the Gmail address the contact form sends to.
+2. Add the domain aeoanalyzers.com.
+3. Add the alias support, forwarding to that Gmail address. Add press the same way, so press@ starts receiving too.
+4. Tell me it is done. Do not change any DNS yourself.
+
+Then I add ImprovMX's two mail records and its SPF line in Vercel DNS. Resend keeps sending from its own subdomain, so the contact form and alerts are not affected. I send one test message to support@ and confirm it reaches your inbox.
+
+## The second Quillfen check (finished 5:17 PM)
+
+**Gemini: 5 of the 9 buyer answers had no web search.** Over all 15 answers, 7 had none: 5 of 9 buyer answers and 2 of 6 by-name answers. Gemini decides for itself whether to use Google Search, and its API has no setting that requires it. The retry ran: I asked Gemini the same buyer question 6 times through the deployed code, and every unsearched answer was asked once more. Gemini searched on 1 of the 6, and the other 5 declined again. These answers are labeled "answered from memory" and are kept out of the citation score, so the result stays honest. This is not a defect, and nothing changes.
+
+**Grok: 2 failed calls on "What is Quillfen Snow Goods?".** Both were timeouts at the 30-second limit. Grok runs many searches on a name it cannot find: the one answer that finished cited 76 sources. The retry ran after the rest of the check, and both calls timed out again. They are shown under "Not counted" and excluded from scores. Grok's key, balance and limits are fine. xAI's own top-up of the prepaid balance ran during the check, which is its normal reload.
+
+**The alert email behaved as fixed.** One email arrived at 5:17 PM, after the retry. The subject was "[SWEEP-ENGINE-FAIL] grok: 2 of 15 answers failed (2 still failed after retry)". It says it was a test citation check on a Shopify development store, that 0 succeeded when asked once more and 2 are excluded, and that the error was a timeout.
+
+**Not changed before you submit.** A longer Grok time limit, or the switch to grok-4.3 already planned after January 1, would likely end these timeouts. Neither is a defect fix, so both wait.
+
+## Flag 9
+
+**Grok time limit.** After you submit, raise the per-call limit for Grok only, from 30 to 60 seconds? The time limit is one setting for all engines today, so Grok alone needs a small code change, a few lines and a test. Recommended default: yes, at the same time as the comparison check.
+

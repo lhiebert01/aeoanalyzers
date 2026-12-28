@@ -720,6 +720,12 @@
    "text": "Asks five answer engines your buyers",
    "class": "PLAN",
    "note": "Shopify app, Dec 28 2026 wording by Lindsay: both Shopify plans (Starter and Growth) ask five engines, and this card is shown only inside the Shopify app"
+  },
+  {
+   "file": "src/App.tsx",
+   "text": "Anthropic (Claude) and Perplexity say they don&rsquo;t train their models",
+   "class": "GENERAL",
+   "note": "privacy v3 Shopify section (Dec 28 2026): which providers' terms say they don't train on API content; Gemini and Grok are covered by the next two sentences, and the paragraph before names all five engines"
   }
  ]
 }
