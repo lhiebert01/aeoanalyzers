@@ -74,6 +74,12 @@ export function isDevStore(shop: string, info: any, list = process.env.SHOPIFY_N
  *  type" never counts a block the app itself printed. */
 export const themeOnly = (html: string) => html.replace(/<script\b[^>]*\bdata-aeo-analyzers=[^>]*>[\s\S]*?<\/script>/gi, '');
 
+/** 'on' if any published block was seen on the storefront; 'off' if published blocks were checked and
+ *  none was there; 'unknown' when nothing published could be checked. */
+export function embedState(seen: boolean[]): 'on' | 'off' | 'unknown' {
+  return seen.some(Boolean) ? 'on' : seen.length ? 'off' : 'unknown';
+}
+
 const storeUrl = (info: any) => String(info?.primaryDomain?.url || info?.url || '').replace(/\/+$/, '');
 
 /** The page belongs to this store: its primary domain or its myshopify domain. */
@@ -332,12 +338,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const products = await topProducts(c, info, n);
         const out: any[] = [];
         const homeTypes = homeHtml ? [...existingJsonLdTypes(themeOnly(homeHtml))] : null;
+        // Is the app embed on? Only knowable on a page where a block is published and the page could be
+        // read: the embed prints that block (data-aeo-analyzers) only when it is switched on.
+        const embedSeen: boolean[] = [];
+        if (homeHtml && info.metafield?.id) embedSeen.push(/data-aeo-analyzers=["']organization["']/.test(homeHtml));
         out.push({ kind: 'organization', target: 'home', title: 'Your store (Organization)', jsonld: organizationJsonLd(si), themeHas: homeTypes ? (homeTypes.includes('Organization') || homeTypes.includes('OnlineStore')) : null, published: !!info.metafield?.id });
         for (const p of products) {
           const ld = productJsonLd(p, si);
           if (!ld) continue;
           let types: string[] | null = null;
-          try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(themeOnly(r.html))]; } catch { types = null; }
+          try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(themeOnly(r.html))]; if (!r.locked && p.published) embedSeen.push(/data-aeo-analyzers=["']product["']/.test(r.html)); } catch { types = null; }
           out.push({ kind: 'product', target: p.handle, title: p.title, jsonld: ld, themeHas: types ? (types.includes('Product') || types.includes('ProductGroup')) : null, published: p.published });
         }
         const pagesData = await adminGraphql(c.shop, c.token, PAGES_QUERY, { q: 'published_status:published' }).catch(() => null);
@@ -347,7 +357,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const pageUrl = `${si.url}/pages/${pg.handle}`;
           out.push({ kind: 'faq', target: pg.handle, title: `${pg.title} (FAQ, ${pairs.length} questions)`, jsonld: faqJsonLd(pairs, pageUrl), themeHas: null, published: !!pg.metafield?.id });
         }
-        return res.status(200).json({ proposals: out, canPublish: checkAllowance(c.st, 'publish').allowed, locked: homeHtml === null });
+        return res.status(200).json({ proposals: out, canPublish: checkAllowance(c.st, 'publish').allowed, locked: homeHtml === null, embed: embedState(embedSeen) });
       }
 
       case 'publish':

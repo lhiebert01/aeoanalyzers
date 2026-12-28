@@ -152,3 +152,40 @@ describe('theme check ignores the app\u2019s own blocks', () => {
     expect([...existingJsonLdTypes(themeOnly(page))]).toEqual(['ProductGroup']);
   });
 });
+
+describe('one-time theme setup card', () => {
+  const TITLE = 'One-time setup: allow AEO Analyzers to show on your storefront';
+  const BODY = 'Shopify does not let any app add anything to your public pages until you switch it on in your theme. Publish means you approve a block. This switch means the app may place your approved blocks on your pages. Both must be on, or nothing reaches your storefront.';
+  const STEPS = ['Press the button below. Shopify\u2019s theme editor opens on App embeds.', 'Turn on the switch beside AEO structured data.', 'Press Save at the top right. When Save turns grey, it is saved.'];
+  const card = async (state?: any) => {
+    const { ThemeSwitch } = await import('../shopify/ShopifyApp');
+    return renderToStaticMarkup(React.createElement(ThemeSwitch as any, { s: { shop: 'quillfen-snow-goods.myshopify.com', apiKey: 'k', embedHandle: 'aeo-structured-data' }, state }));
+  };
+  const plain = (h: string) => text(h).replace(/&#x27;|&apos;|'/g, '\u2019');
+  it('on the Overview: title, text, the three steps and the primary button', () => {
+    const t = plain(html(PAID));
+    expect(t).toContain(TITLE);
+    expect(t).toContain(BODY);
+    for (const x of STEPS) expect(t).toContain(x);
+    expect(html(PAID)).toMatch(/<a class="btn big" href="https:\/\/quillfen-snow-goods\.myshopify\.com\/admin\/themes\/current\/editor\?context=apps[^"]*activateAppId=k\/aeo-structured-data" target="_top">Open my theme and turn it on<\/a>/);
+    expect(t).not.toContain('open the theme editor with AEO structured data selected');
+  });
+  it('state: On hides the steps; Not on yet keeps them; unknown shows no state', async () => {
+    const on = plain(await card('on'));
+    expect(on).toContain(' On ');
+    expect(on).not.toContain(STEPS[1]);
+    expect(on).not.toContain('Open my theme and turn it on');
+    const off = plain(await card('off'));
+    expect(off).toContain('Not on yet');
+    expect(off).toContain(STEPS[1]);
+    const unk = plain(await card('unknown'));
+    expect(unk).not.toMatch(/Not on yet| On /);
+    expect(unk).toContain(STEPS[0]);
+  });
+  it('the server reads the state from the storefront only', async () => {
+    const { embedState } = await import('../../api/shopify');
+    expect(embedState([])).toBe('unknown');
+    expect(embedState([false, false])).toBe('off');
+    expect(embedState([false, true])).toBe('on');
+  });
+});

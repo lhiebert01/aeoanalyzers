@@ -68,6 +68,8 @@ pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12
 .devtest{margin:16px 0 4px;border:2px dashed var(--warn);background:#fff6e5;border-radius:10px;padding:14px 16px}.devtest h3{margin:0 0 6px;font-size:15px;color:var(--ink)}.devtest p{margin:0 0 12px;color:var(--ink)}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);text-decoration:underline;cursor:pointer}
 .card.notice{background:#fff6e5;border-color:var(--warn)}.card.notice p{margin:0;color:var(--ink)}
+.card.setup{border:2px solid var(--accent)}.card.setup p{color:var(--ink)}.card.setup ol{margin:8px 0 14px}
+a.btn{display:inline-block;text-decoration:none}
 .card.start{border-left:4px solid var(--accent)}
 .btn.big{font-size:15px;padding:11px 20px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .card.current{border:2px solid var(--accent)}.current-label{color:var(--accent);font-weight:700;font-size:13px;margin:0 0 6px}
@@ -84,6 +86,7 @@ export function ShopifyApp() {
   const [s, setS] = useState<Session | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  const [embed, setEmbed] = useState<'on' | 'off' | 'unknown' | undefined>(undefined);
   // A tab, once opened, stays mounted (hidden) so a running audit or citation check keeps its
   // progress and result when the merchant looks at another tab.
   const [seen, setSeen] = useState<Set<View>>(new Set(['overview']));
@@ -111,10 +114,10 @@ export function ShopifyApp() {
         ))}
       </nav>
       {st.plan === 'none' && view !== 'overview' ? <PlanPicker s={s} /> : null}
-      {view === 'overview' && <Overview s={s} onPlan={load} go={go} />}
+      {view === 'overview' && <Overview s={s} onPlan={load} go={go} embed={embed} />}
       {Object.entries(running).some(([v, on]) => on && v !== view) && <p className="note" role="status">{running.check && view !== 'check' ? 'Your citation check is still running. ' : ''}{running.audit && view !== 'audit' ? 'Your audit is still running. ' : ''}Switching tabs does not stop it, and its results will be on its tab.</p>}
       {seen.has('audit') && st.plan !== 'none' && <div hidden={view !== 'audit'}><Audit s={s} password={password} setPassword={setPassword} onDone={load} onRunning={runningFor('audit')} /></div>}
-      {seen.has('data') && st.plan !== 'none' && <div hidden={view !== 'data'}><StructuredData s={s} password={password} visible={view === 'data'} /></div>}
+      {seen.has('data') && st.plan !== 'none' && <div hidden={view !== 'data'}><StructuredData s={s} password={password} visible={view === 'data'} onEmbed={setEmbed} /></div>}
       {seen.has('check') && st.plan !== 'none' && <div hidden={view !== 'check'}><Check s={s} onDone={load} onRunning={runningFor('check')} /></div>}
       {view === 'changes' && <Changes />}
     </Shell>
@@ -125,7 +128,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <><style>{CSS}</style><main className="wrap">{children}</main></>;
 }
 
-export function Overview({ s, onPlan, go = () => {}, plansOpen = false }: { s: Session; onPlan: () => void; go?: (v: 'audit' | 'check' | 'data') => void; plansOpen?: boolean }) {
+export function Overview({ s, onPlan, go = () => {}, plansOpen = false, embed }: { s: Session; onPlan: () => void; go?: (v: 'audit' | 'check' | 'data') => void; plansOpen?: boolean; embed?: 'on' | 'off' | 'unknown' }) {
   const st = s.standing, u = s.usage;
   const [showPlans, setShowPlans] = useState(plansOpen);
   if (st.plan === 'none') return <PlanPicker s={s} />;
@@ -153,6 +156,7 @@ export function Overview({ s, onPlan, go = () => {}, plansOpen = false }: { s: S
         {next.note && <p className="note" style={{ marginTop: 8 }}>{next.note}</p>}
       </div>
       <DevTestBox s={s} />
+      <ThemeSwitch s={s} state={embed} />
       <div className="card">
         <h2>How it works</h2>
         <ol>
@@ -161,7 +165,6 @@ export function Overview({ s, onPlan, go = () => {}, plansOpen = false }: { s: S
           <li><strong>Publish.</strong> Product, Organization and FAQ structured data, built only from what your store already says. You review each block and approve it before it goes live.</li>
           <li><strong>Compare.</strong> The Changes tab records what was published and when, so the next check can be read against it.</li>
         </ol>
-        <p className="note">To show published structured data on your storefront, turn on the app embed once in your theme editor: <a href={`https://${s.shop}/admin/themes/current/editor?context=apps&template=index&activateAppId=${s.apiKey}/${s.embedHandle}`} target="_top">open the theme editor with AEO structured data selected</a>.</p>
       </div>
       <div className="card" style={{ marginTop: 32 }}>
         <button className="linkbtn" aria-expanded={showPlans} aria-controls="plan-cards" onClick={() => setShowPlans((x) => !x)}>{showPlans ? 'Hide plans' : 'Change plan'}</button>
@@ -197,6 +200,37 @@ function DevTestBox({ s }: { s: Session }) {
       <p>The free trial covers the audit only. To test citation checks and publishing now, start the Starter plan without the trial. This is a test charge and nothing is billed.</p>
       <button className="btn big" disabled={busy} onClick={start}>{busy ? 'Opening Shopify\u2026' : 'Start Starter now, without the trial'}</button>
       {e && <p className="err">{e}</p>}
+    </section>
+  );
+}
+
+/** The one-time theme switch (the app embed), on the Overview and at the top of the Structured data tab.
+ *  The state comes from the storefront itself (no extra permission): known only once a published block
+ *  could be looked for on a page the app can read. */
+export function ThemeSwitch({ s, state }: { s: Pick<Session, 'shop' | 'apiKey' | 'embedHandle'>; state?: 'on' | 'off' | 'unknown' }) {
+  const href = `https://${s.shop}/admin/themes/current/editor?context=apps&template=index&activateAppId=${s.apiKey}/${s.embedHandle}`;
+  const on = state === 'on';
+  return (
+    <section className="card setup" aria-labelledby="setup-title">
+      <div className="row">
+        <h2 id="setup-title" style={{ margin: 0 }}>One-time setup: allow AEO Analyzers to show on your storefront</h2>
+        {on && <span className="pill ok">On</span>}
+        {state === 'off' && <span className="pill warn">Not on yet</span>}
+      </div>
+      <p>Shopify does not let any app add anything to your public pages until you switch it on in your theme. Publish means you approve a block. This switch means the app may place your approved blocks on your pages. Both must be on, or nothing reaches your storefront.</p>
+      {!on && (
+        <>
+          <ol>
+            <li>Press the button below. Shopify&apos;s theme editor opens on App embeds.</li>
+            <li>Turn on the switch beside AEO structured data.</li>
+            <li>Press Save at the top right. When Save turns grey, it is saved.</li>
+          </ol>
+          <a className="btn big" href={href} target="_top">Open my theme and turn it on</a>
+        </>
+      )}
+      {on && <p className="note">Your approved blocks were found on your storefront. To change it later, <a href={href} target="_top">open the theme editor</a>.</p>}
+      {state === 'off' && <p className="note" style={{ marginTop: 8 }}>A block you published was not found on your storefront. If you just switched it on and saved, it can take a few minutes to appear.</p>}
+      {state === 'unknown' && <p className="note" style={{ marginTop: 8 }}>The app can tell whether it is on once a block is published and your storefront can be read.</p>}
     </section>
   );
 }
@@ -368,9 +402,10 @@ function AuditResult({ r, trial, hide }: { r: AnalysisResult; trial: boolean; hi
 
 interface Proposal { kind: 'organization' | 'product' | 'faq'; target: string; title: string; jsonld: Record<string, unknown>; themeHas: boolean | null; published: boolean }
 
-function StructuredData({ s, password, visible = true }: { s: Session; password: string; visible?: boolean }) {
+function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; password: string; visible?: boolean; onEmbed?: (x: 'on' | 'off' | 'unknown') => void }) {
   const [list, setList] = useState<Proposal[] | null>(null);
   const [locked, setLocked] = useState(false);
+  const [embed, setEmbed] = useState<'on' | 'off' | 'unknown'>('unknown');
   const [loadedWith, setLoadedWith] = useState<string | null>(null);
   const [canPublish, setCanPublish] = useState(false);
   const [e, setE] = useState<string | null>(null);
@@ -379,8 +414,8 @@ function StructuredData({ s, password, visible = true }: { s: Session; password:
   const load = () => {
     const pw = password.trim();
     setLoadedWith(pw);
-    return call<{ proposals: Proposal[]; canPublish: boolean; locked?: boolean }>('proposals', { password: pw || undefined })
-      .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); setLocked(!!d.locked); }).catch((x) => setE(x.message));
+    return call<{ proposals: Proposal[]; canPublish: boolean; locked?: boolean; embed?: 'on' | 'off' | 'unknown' }>('proposals', { password: pw || undefined })
+      .then((d) => { setList(d.proposals); setCanPublish(d.canPublish); setLocked(!!d.locked); setEmbed(d.embed || 'unknown'); onEmbed?.(d.embed || 'unknown'); }).catch((x) => setE(x.message));
   };
   // Load when the tab is first shown, and again whenever it is shown with a different storefront
   // password, so what the theme already publishes is checked with the password typed on the Audit tab.
@@ -398,6 +433,7 @@ function StructuredData({ s, password, visible = true }: { s: Session; password:
   };
   return (
     <>
+      <ThemeSwitch s={s} state={list ? embed : undefined} />
       <div className="card">
         <h2>Structured data from your own store</h2>
         <p>Each block below is built only from what your store already says: product titles, descriptions, prices, availability, images, SKUs and barcodes from your products; your store name, address, logo and the social profiles your home page links to; and questions and answers already on your pages. Nothing is made up. A field your store leaves empty is left out.</p>
