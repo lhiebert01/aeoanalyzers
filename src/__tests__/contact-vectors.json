@@ -354,8 +354,8 @@
   {
    "id": "neg_real_forbes_editor",
    "input": {
-    "name": "Jamie Lee",
-    "email": "jlee@forbes.com",
+    "name": "Sample Reporter",
+    "email": "newsdesk@forbes.com",
     "company": "Forbes",
     "message": "I am writing about AI tools for solo founders and would like to ask a few questions by email this week."
    },

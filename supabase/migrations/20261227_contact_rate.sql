@@ -8,6 +8,9 @@ create table if not exists public.contact_rate (
 create index if not exists contact_rate_key_at on public.contact_rate (key, at);
 alter table public.contact_rate enable row level security;
 revoke all on public.contact_rate from anon, authenticated;
+-- Dec 28 2026: the explicit grant the repo rule asks for, matching what is live. Only the server
+-- (service_role) reads, adds and expires rows; anon and authenticated get nothing.
+grant select, insert, delete on public.contact_rate to service_role;
 
 create or replace function public.contact_rate_hit(p_key text, p_max int, p_window_seconds int)
 returns boolean language plpgsql security definer set search_path = public as $$

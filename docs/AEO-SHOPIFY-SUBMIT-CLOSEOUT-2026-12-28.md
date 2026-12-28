@@ -48,13 +48,13 @@ Deploy for this order: commit ae4fe43, deployment dpl_86o1dAVfenH4MB89GyvJ3amMYE
 
 # 2. Privacy version 3, for your approval
 
-[What changed from version 2: a line on the storefront password, which the app uses for one request and never stores; a line on structured data the merchant publishes; and the date, December 28, 2026.]
+[What changed from version 2: a line on the storefront password; a line on structured data the merchant publishes; and the date, December 28, 2026. The password line was corrected in the follow-up (section 9, item 3) and waits for your yes before publishing.]
 
 ## AEO Analyzers for Shopify
 
 **What the app can read.** The app asks Shopify for two permissions: reading products and reading store content. It doesn't ask for customers, orders or payment details, and it never sees them.
 
-**Your storefront password.** If your store is password protected, you can type the storefront password in the app so it can read your pages. It is used for that one request and is never stored.
+**Your storefront password.** If your store is password protected, you can type its storefront password in the app so it can read your pages. The app sends it only to your own store, and only to open the pages you ask it to read. It stays in the open app page until you close or reload the app, so you don't have to type it again for each page. It is never saved: not in our database, not in our logs and not in your browser's storage.
 
 **What we store, and why.**
 
@@ -96,7 +96,7 @@ Shoppers now ask AI assistants where to buy. AEO Analyzers asks ChatGPT, Claude,
 1. Ask five AI answer engines your buyers' questions and see if your store is named
 2. See which sites and pages the engines cite in each answer
 3. Audit your home page and top products for what AI assistants can read
-4. Publish Product, Organization and FAQ structured data after you approve it
+4. Publish Product, Organization and FAQ page structured data once you approve it
 5. Read and download every answer, with the sources behind it
 
 # 4. Screenshots and the screencast
@@ -122,8 +122,8 @@ I resize them into C:\Users\Linds\Downloads\_FROM-AGENTS\aeo-analyzers\shopify\s
 1. Show the store admin, open Apps, open AEO Analyzers. Say: "AEO Analyzers runs inside the Shopify admin. This is a development store."
 2. Overview. Say: "The Overview shows what the app does, the plan, and one next step. On a development store, a box offers the Starter plan without the trial, as a test charge."
 3. Audit tab. Type the storefront password in its field without pressing Show, and run the audit. Say: "The audit scores the home page and top products for how ready they are for AI answer engines, with the reasons behind each score."
-4. Citation check tab. Run the check, or show the last result. Say: "The check asks five answer engines the buyers' questions, three times each, and shows whether they name the store and which sources they cite. On a password-protected development store every count is zero, and some engines say the store does not exist. That is the expected result."
-5. Structured data tab. Tick the approval box on one block and press Publish. Press "Open my theme and turn it on", show App embeds, turn on AEO structured data, and press Save. Come back and show the card reading On. Say: "Nothing is published until the merchant approves it, and the theme switch is turned on once."
+4. Citation check tab. Show the last result; do not run a new check. Open one answer to show its label and "Sources the engine cited". Say: "The check asks five answer engines the buyers' questions, three times each, and shows whether they name the store and which sources they cite. On a password-protected development store every count is zero, and some engines say the store does not exist. That is the expected result."
+5. Structured data tab. Show the setup card reading On; leave the theme switch as it is. Tick the approval box on one product block and press Publish, then open its preview. Say: "Nothing is published until the merchant approves it. The theme switch is turned on once, in the theme editor, and on this store it is already on."
 6. Changes tab. Say: "Every change is recorded with its date, so the next check can be read against it."
 
 # 5. Reviewer instructions
@@ -136,6 +136,8 @@ Paste this into the testing instructions field when you submit. Type the storefr
 4. Citation check tab: keep the drafted buyer questions and click the button. It takes 2 to 5 minutes. You can leave the tab and come back. A development store is password protected, so the answer engines cannot read it: every count will be zero, and some engines will say the store does not exist. This is the expected result on a development store.
 5. Structured data tab: on one product, tick the approval box and click Publish. Then, in the card "One-time setup: allow AEO Analyzers to show on your storefront", press "Open my theme and turn it on". Shopify's theme editor opens on App embeds. Turn on the switch beside AEO structured data and press Save. The card shows "On" once the published block is found on the storefront.
 6. Changes tab: it lists what was published and when.
+
+If your store is not a development store: the free trial covers the audit, and the citation check and publishing start with a paid plan. Write to us through https://aeoanalyzers.com/contact with your store's address, and we mark it as a test store the same business day. The box in step 2 then appears, and the plan starts as a test charge. Nothing is billed.
 
 A demo store with the app installed: quillfen-snow-goods.myshopify.com. Storefront password: (type it here when you submit).
 
@@ -250,3 +252,67 @@ Why: Shopify reviews only what is in the listing and the review form, so each fi
 5. **App icon.** Use the chip mark icon made today? Recommended default: yes.
 6. **llms.txt.** Build it after launch, at low priority? Recommended default: yes.
 7. **Address line.** Change "APT 301" to "Suite 301" where it appears? Recommended default: yes.
+
+Your answers, December 28: 1 not now (after you submit, one comparison check; switch after the January 1 web sweep, with the new series noted in the reports); 2 yes, once the corrected password line in section 2 is approved; 3 keep; 4 keep 7 days; 5 yes; 6 yes, after launch; 7 yes, Suite 301.
+
+# 9. Follow-up, December 28
+
+## Item 1. Listing fields not in section 3
+
+Shopify's pages state no character limit for these fields; the form shows its own counter. Each line below is short, names no outcome and carries no price outside the pricing section.
+
+**Screenshot alt text**
+
+1. Overview tab of AEO Analyzers in the Shopify admin, with what the app does, the plan status and the next step
+2. Audit tab with the page score and its four parts: entity, content density, clarity and structure
+3. Citation check tab with a summary and a table of results for five AI answer engines
+4. One answer opened on the Citation check tab, with its label and the sources the engine cited
+5. Structured data tab with the theme setup card reading On and one block preview open
+6. Changes tab listing each structured data block published or removed, with its date
+
+**Search terms** (up to five, whole words, one idea each): AI search · structured data · schema markup · answer engine · SEO audit
+
+**App card subtitle:** See whether AI assistants name your store and what they read
+
+**Category:** primary tag Store design > Site optimization > SEO. Secondary tag: Store management > Operations > Analytics. Changing a tag later needs an appeal, so this is the pair to choose now. Under structured features, tick only the features the app does, such as structured data or schema markup and an SEO audit. Leave the rest unticked.
+
+**Support email:** support@aeoanalyzers.com. This address does not exist yet: the repository only uses press@ and forms@. Flag 8 below.
+
+**Support page:** https://aeoanalyzers.com/contact (live; the form sends to your inbox).
+
+**Pricing section** (the one place prices appear; Shopify shows the price from the plan you set):
+
+* Starter. Features: Audit up to 15 pages a month · 3 citation checks a month, each asking ChatGPT, Claude, Perplexity, Gemini and Grok · Publish Product, Organization and FAQ page structured data once you approve it · Read and download every answer and its sources. Additional charges: none. 7-day free trial: the trial covers the audit of up to 6 pages; citation checks and publishing start when the paid plan begins.
+* Growth. Features: Audit up to 50 pages a month · 8 citation checks a month, each asking ChatGPT, Claude, Perplexity, Gemini and Grok · Publish Product, Organization and FAQ page structured data once you approve it · Read and download every answer and its sources. Additional charges: none. Same 7-day free trial.
+
+## Item 2. FAQ structured data
+
+Confirmed: the app drafts FAQ blocks today, for store pages (Online Store, Pages). A page qualifies when it writes questions as headings or expandable rows ending in a question mark, each followed by its answer. The block repeats only those questions and answers. The theme block prints it on that page. A test covers both a page with questions and one without. FAQ stays in the listing; feature 4 now says "FAQ page structured data" so nobody expects FAQ blocks on products. Your check: if Quillfen has no such page, the Structured data tab shows no FAQ row, and a reviewer sees none. That is fine. If you want one to show, add a page with two or three questions as headings, and an FAQ row appears.
+
+## Item 3. Storefront password
+
+* Database: not kept. No table has a column for it, and no saved row contains the word.
+* Server logs: not kept. The app writes no request content to its logs. A test log from December 25 named the store and Shopify's cookie names, not the password, and that line is gone from the code.
+* Browser storage: not kept. The app uses no local storage, session storage or cookies of its own for it.
+* Why the field still showed it: the app holds what you type in memory, in the open app page, so you don't retype it for each page audited or for the Structured data tab, which uses it too. Closing or reloading the app clears it. If Chrome offered it after a reload, that is Chrome's own password manager, outside the app.
+* Correction: "used for that one request" was not true as written. The app sends the password with each page it reads while it is open. Section 2 has the corrected line. Privacy v3 is not published until you say yes to that line.
+
+## Item 4. Reviewer on a store not marked as a development store
+
+What they see: the Overview offers Starter and Growth with a 7-day free trial. The no-trial box does not appear. During the trial the audit works on up to 6 pages. The citation check and publishing say they start when the paid plan begins. They are blocked for the 7 days unless the reviewer accepts a real charge.
+
+Smallest fix, not built: no code. If a reviewer writes in, I add their store to the test-store list in the hosting settings and redeploy, about 10 minutes. After that the no-trial box appears and the plan starts as a test charge. A code change that guesses reviewer stores from Shopify's plan name is small too, about 6 lines and a test, but the plan names Shopify uses for those stores aren't published, so I recommend against it. The reviewer instructions now carry the line telling them what to do. Shopify's reviewers normally install on a development store, where the box already appears.
+
+## Item 5. Screencast
+
+Steps 4 and 5 in section 4 now match Quillfen as it stands. They show the last citation result, publish one product block and show the card reading On. The theme switch is never turned off.
+
+## Item 6. Contact form leftovers
+
+* The prospect-data test now accepts addresses under reserved test endings (.example, .test, .invalid, .localhost). No real person can hold one. It also accepts a reviewed list of fixture addresses on real domains, which the contact guard tests need, such as a lookalike of a news site. The one fixture that used a real-looking person's name at a real newsroom now uses a role address. I checked it still catches a real-looking address by adding one; the test failed, and passed again once it was removed.
+* The contact_rate migration now grants the server role select, insert and delete. That matches what is live, and anon and signed-in users still get nothing. npm run check:grants passes, including the live check.
+* The form works: three messages were sent through it on December 27. Today it turns away a message without the human check, and the rate limit answered live. Send one real message from https://aeoanalyzers.com/contact if you want to see one arrive.
+
+## Flag 8
+
+**Support mailbox.** Create support@aeoanalyzers.com forwarding to your inbox before you submit? Recommended default: yes. If no, use press@aeoanalyzers.com in the support email field.

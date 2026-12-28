@@ -22,6 +22,20 @@ const ownDomains = [
 /** Address-shaped strings that are not ours. Deliberately broad: a false
  *  positive costs one allowlist entry, a false negative publishes someone's
  *  contact details. */
+/** Dec 28 2026: RFC 2606 reserved endings. No real person can hold an address under them, so
+ *  fixtures that use them are placeholders by construction. */
+const RESERVED_TLD = /\.(example|test|invalid|localhost)$/i;
+
+/** Reviewed fixture addresses on real domains, allowed only in the contact-form guard tests: the
+ *  domain is the input under test (a Forbes lookalike, a genuine Forbes newsroom, a short link
+ *  domain), and every local part is a made-up role, not a person. */
+const FIXTURE_ALLOW: Record<string, string[]> = {
+  'src/__tests__/contact-vectors.json': ['editorial@forbes.eu.com', 'sarah@forbes.eu.com', 'newsdesk@forbes.com', 't@t.co'],
+  'src/__tests__/contactGuard.test.ts': ['sam@forbes.eu.com', 't@t.co'],
+  // This list itself.
+  'src/__tests__/noProspectData.test.ts': ['editorial@forbes.eu.com', 'sarah@forbes.eu.com', 'newsdesk@forbes.com', 't@t.co', 'sam@forbes.eu.com'],
+};
+
 const EMAIL_RX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
 function trackedFiles(): string[] {
@@ -49,6 +63,8 @@ describe('public repo carries no prospect data', () => {
         const domain = addr.split('@')[1].toLowerCase();
         // Ours, or an obvious placeholder/example in template copy.
         if (ownDomains.some((d) => domain === d || domain.endsWith(`.${d}`))) continue;
+        if (RESERVED_TLD.test(domain)) continue;
+        if ((FIXTURE_ALLOW[file] || []).includes(addr.toLowerCase())) continue;
         if (/^(you|your|name|domain|company|brand|prospect|user|test|localhost)\b/i.test(domain)) continue;
         // Obvious placeholder local-parts used in fixtures and template copy.
         if (/^(you|your|me|name|first|email|someone|user|test|example)@/i.test(addr)) continue;
