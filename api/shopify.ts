@@ -41,7 +41,7 @@ const UA = 'AEOAnalyzers/1.0 (+https://aeoanalyzers.com)';
 interface Ctx { shop: string; userId: string | null; token: string; row: ShopRow; st: ShopStanding; sub: SubscriptionInfo | null }
 
 const SHOP_QUERY = `query {
-  shop { id name url primaryDomain { url host } currencyCode metafield(namespace: "$app:aeo", key: "organization") { id } }
+  shop { id name url primaryDomain { url host } currencyCode plan { partnerDevelopment } metafield(namespace: "$app:aeo", key: "organization") { id } }
   currentAppInstallation { id activeSubscriptions { id name status trialDays createdAt test } }
 }`;
 
@@ -61,6 +61,13 @@ async function context(req: VercelRequest): Promise<Ctx & { info: any }> {
     },
   });
   return { shop, userId, token, row, st, sub, info: data.shop };
+}
+
+/** A development store: on our own list (SHOPIFY_NO_TRIAL_SHOPS), or marked as a development store by
+ *  Shopify itself (shop.plan.partnerDevelopment). A real merchant's store is neither. Only such a store
+ *  may start a plan without the trial, and that start is always a test charge. */
+export function isDevStore(shop: string, info: any, list = process.env.SHOPIFY_NO_TRIAL_SHOPS || ''): boolean {
+  return list.split(',').map((x) => x.trim()).filter(Boolean).includes(shop) || info?.plan?.partnerDevelopment === true;
 }
 
 const storeUrl = (info: any) => String(info?.primaryDomain?.url || info?.url || '').replace(/\/+$/, '');
@@ -250,9 +257,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           shop: c.shop, name: info.name, url: storeUrl(info), standing: c.st, usage: await usage(c),
           plans: { starter: SHOP_PLANS.starter, growth: SHOP_PLANS.growth }, trialDays: TRIAL_DAYS,
           apiKey: process.env.SHOPIFY_API_KEY, embedHandle: 'aeo-structured-data',
-          // Our own development store only (SHOPIFY_NO_TRIAL_SHOPS): lets the full test start a paid
-          // test plan without the trial, so publishing can be tested. False for every other store.
-          noTrialTest: (process.env.SHOPIFY_NO_TRIAL_SHOPS || '').split(',').map((x) => x.trim()).includes(c.shop),
+          // Development stores only (isDevStore): lets a test, or a Shopify reviewer, start a paid test
+          // plan without the trial, so citation checks and publishing can be tested. False for real stores.
+          noTrialTest: isDevStore(c.shop, info),
         });
 
       case 'products': {
@@ -357,18 +364,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const returnUrl = `https://admin.shopify.com/store/${handle}/apps/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}`;
         // One trial per store: a store that subscribed before gets only the trial days it has left
         // (counted from its first subscription), so changing plan never resets or extends the trial.
-        // Our own development store (SHOPIFY_NO_TRIAL_SHOPS) can start without a trial, so the full
-        // test can publish on a paid test plan; it applies to no other store.
+        // A development store (isDevStore) can start without a trial, always as a test charge, so the
+        // full test can publish on a paid test plan; it applies to no real merchant's store.
         const prior = await adminGraphql(c.shop, c.token, `query { currentAppInstallation { allSubscriptions(first: 25, sortKey: CREATED_AT) { nodes { createdAt } } } }`).catch(() => null);
         const firstAt = (prior?.currentAppInstallation?.allSubscriptions?.nodes || []).map((n: any) => Date.parse(n.createdAt)).filter(Number.isFinite).sort()[0];
         const usedDays = firstAt ? Math.floor((Date.now() - firstAt) / 86_400_000) : 0;
-        const noTrialShop = (process.env.SHOPIFY_NO_TRIAL_SHOPS || '').split(',').map((x) => x.trim()).includes(c.shop) && b.trial === false;
+        const noTrialShop = isDevStore(c.shop, c.info) && b.trial === false;
         const trialDays = noTrialShop ? 0 : firstAt ? Math.max(0, TRIAL_DAYS - usedDays) : TRIAL_DAYS;
         const d = await adminGraphql(c.shop, c.token, `mutation($name: String!, $returnUrl: URL!, $trialDays: Int, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
           appSubscriptionCreate(name: $name, returnUrl: $returnUrl, trialDays: $trialDays, test: $test, lineItems: $lineItems, replacementBehavior: APPLY_IMMEDIATELY) {
             confirmationUrl userErrors { field message }
           } }`, {
-          name: SUBSCRIPTION_NAME[plan], returnUrl, trialDays, test: process.env.SHOPIFY_BILLING_TEST === '1',
+          name: SUBSCRIPTION_NAME[plan], returnUrl, trialDays, test: process.env.SHOPIFY_BILLING_TEST === '1' || noTrialShop,
           lineItems: [{ plan: { appRecurringPricingDetails: { price: { amount: rules.priceUsd, currencyCode: 'USD' }, interval: 'EVERY_30_DAYS' } } }],
         });
         const errs = d.appSubscriptionCreate?.userErrors || [];

@@ -26,6 +26,21 @@ interface AuditRow { url: string; title: string; type: string; status: 'waiting'
 const ENGINE: Record<string, string> = { openai: 'ChatGPT', claude: 'Claude', perplexity: 'Perplexity', gemini: 'Gemini', grok: 'Grok' };
 const fmtDate = (s: string) => new Date(s).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const dayLocal = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+const dayUtc = (s: string) => new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+/** What the usage counts cover, in words a merchant reads. The window itself (periodStart) is unchanged:
+ *  the trial counts from the subscription; the first paid month from the day the trial ended; after
+ *  that, the calendar month, which starts on the 1st (UTC, so it is shown as a UTC date, never as
+ *  the evening before in the merchant's time zone). */
+export function usageWindow(st: { inTrial: boolean; trialEndsAt: string | null }, since: string): { label: string; reset: string | null } {
+  if (st.inTrial) return { label: `in your free trial (since ${dayLocal(since)})`, reset: null };
+  if (st.trialEndsAt && Date.parse(st.trialEndsAt) === Date.parse(since)) {
+    return { label: `since your paid plan began on ${dayLocal(since)}`, reset: 'Allowances reset on the 1st of each month.' };
+  }
+  return { label: `this month (since ${dayUtc(since)})`, reset: 'Allowances reset on the 1st of each month.' };
+}
+
 const CSS = `
 :root{--ink:#1a1a1a;--muted:#3d3d3d;--line:#d4d4d4;--bg:#f1f1f1;--card:#fff;--accent:#1f5199;--ok:#0b5d1e;--warn:#7a4b00;--bad:#8e1f0b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -40,13 +55,17 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}h3{font-size:1
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
 .btn.secondary{background:#fff;color:var(--ink);border:1px solid #8a8a8a}
-.btn:disabled{background:#c9c9c9;color:#3d3d3d;cursor:not-allowed}
+.btn:disabled{background:#c9c9c9;color:#1a1a1a;cursor:not-allowed}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:#e4e4e4;color:var(--ink)}
 .pill.ok{background:#d5f0db;color:var(--ok)}.pill.warn{background:#ffe8c2;color:var(--warn)}.pill.bad{background:#fde0d9;color:var(--bad)}
 .score{font-size:32px;font-weight:700}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted)}
 pre{background:#f6f6f6;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;max-height:280px;font-size:12px}
 .note{color:var(--muted);font-size:13px}
+.status{background:#eef3fb;border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px}.status p{margin:0;font-size:16px;font-weight:600;color:var(--ink)}.status p+p{margin-top:4px}
+.devtest{margin:16px 0 4px;border:2px dashed var(--warn);background:#fff6e5;border-radius:10px;padding:14px 16px}.devtest h3{margin:0 0 6px;font-size:15px;color:var(--ink)}.devtest p{margin:0 0 12px;color:var(--ink)}
+.btn.big{font-size:15px;padding:11px 20px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.card.current{border:2px solid var(--accent)}.current-label{color:var(--accent);font-weight:700;font-size:13px;margin:0 0 6px}
 .err{color:var(--bad);font-weight:600}
 .pwrow{display:flex;gap:8px;align-items:center}.pwrow input{flex:1}
 .progress{margin-top:12px}.progress .bar{height:6px;background:#dfe3e8;border-radius:3px;overflow:hidden}.progress .bar span{display:block;height:100%;width:35%;background:var(--accent);border-radius:3px;animation:slide 1.6s ease-in-out infinite}@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}@media (prefers-reduced-motion:reduce){.progress .bar span{animation:none;width:100%;opacity:.5}}
@@ -101,21 +120,23 @@ function Shell({ children }: { children: React.ReactNode }) {
   return <><style>{CSS}</style><main className="wrap">{children}</main></>;
 }
 
-function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
+export function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
   const st = s.standing, u = s.usage;
   if (st.plan === 'none') return <PlanPicker s={s} />;
+  const win = usageWindow(st, u.since);
   return (
     <>
       <div className="card">
-        <div className="row">
-          <h2 style={{ margin: 0 }}>{s.plans[st.plan].label} plan</h2>
-          {st.inTrial ? <span className="pill warn">Free trial until {fmtDate(st.trialEndsAt!)}</span> : <span className="pill ok">Active</span>}
+        <div className="status" role="status">
+          <p>You are subscribed to the {s.plans[st.plan].label} plan.</p>
+          {st.inTrial && st.trialEndsAt && <p>Your free trial runs until {fmtDate(st.trialEndsAt)}.</p>}
         </div>
         <div className="grid" style={{ marginTop: 12 }}>
-          <div><div className="note">Audited pages since {fmtDate(u.since)}</div><div className="score">{u.pages} of {u.pagesCap}</div></div>
-          <div><div className="note">Citation checks since {fmtDate(u.since)}</div><div className="score">{u.checks} of {u.checksCap}</div></div>
+          <div><div className="note">Audited pages {win.label}</div><div className="score">{u.pages} of {u.pagesCap}</div></div>
+          <div><div className="note">Citation checks {win.label}</div><div className="score">{u.checks} of {u.checksCap}</div></div>
           <div><div className="note">Publishing structured data</div><div className="score" style={{ fontSize: 20 }}>{st.rules.canPublish ? 'Available' : 'Starts after the trial'}</div></div>
         </div>
+        {win.reset && <p className="note">{win.reset}</p>}
         {st.inTrial && <p className="note">The free trial covers the audit of your home page and top five product pages. Citation checks and publishing begin when your paid plan starts.</p>}
       </div>
       <div className="card">
@@ -128,7 +149,11 @@ function Overview({ s, onPlan }: { s: Session; onPlan: () => void }) {
         </ol>
         <p className="note">To show published structured data on your storefront, turn on the app embed once in your theme editor: <a href={`https://${s.shop}/admin/themes/current/editor?context=apps&template=index&activateAppId=${s.apiKey}/${s.embedHandle}`} target="_top">open the theme editor with AEO structured data selected</a>.</p>
       </div>
-      <div className="card"><h2>Change plan</h2><PlanButtons s={s} onDone={onPlan} /></div>
+      <div className="card" style={{ marginTop: 32 }}>
+        <h2>Manage your plan</h2>
+        <p>To change plans, choose one below.</p>
+        <PlanButtons s={s} onDone={onPlan} />
+      </div>
     </>
   );
 }
@@ -160,7 +185,8 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
           const p = s.plans[k];
           const current = s.standing.plan === k;
           return (
-            <div key={k} className="card" style={{ margin: 0 }}>
+            <div key={k} className={current ? 'card current' : 'card'} style={{ margin: 0 }}>
+              {current && <div className="current-label">Your current plan</div>}
               <h3 style={{ marginTop: 0 }}>{p.label}</h3>
               <div className="score" style={{ fontSize: 24 }}>{p.priceUsd} USD a month</div>
               <ul>
@@ -169,13 +195,17 @@ function PlanButtons({ s, onDone }: { s: Session; onDone?: () => void }) {
                 <li>Product, Organization and FAQ structured data, published on your approval</li>
                 <li>{s.trialDays}-day free trial (the audit)</li>
               </ul>
-              <button className="btn" disabled={!!busy || current} onClick={() => choose(k)}>{current ? 'Current plan' : busy === k ? 'Opening Shopify…' : `Choose ${p.label}`}</button>
+              <button className="btn" disabled={!!busy || current} onClick={() => choose(k)}>{current ? 'Your current plan' : busy === k ? 'Opening Shopify…' : `Choose ${p.label}`}</button>
             </div>
           );
         })}
       </div>
-      {s.noTrialTest && (
-        <p className="note">Development store test: <button className="btn secondary" disabled={!!busy} onClick={() => choose('starter', false)}>Start Starter now, without the trial</button></p>
+      {s.noTrialTest && (s.standing.plan === 'none' || s.standing.inTrial) && (
+        <section className="devtest" aria-labelledby="devtest-title">
+          <h3 id="devtest-title">For testing on a development store</h3>
+          <p>The free trial covers the audit only. To test citation checks and publishing now, start the Starter plan without the trial. This is a test charge and nothing is billed.</p>
+          <button className="btn big" disabled={!!busy} onClick={() => choose('starter', false)}>{busy === 'starter' ? 'Opening Shopify…' : 'Start Starter now, without the trial'}</button>
+        </section>
       )}
       {e && <p className="err">{e}</p>}
       <p className="note">Charges are made by Shopify and appear on your Shopify bill. Monthly caps are hard limits: nothing runs past them.</p>
