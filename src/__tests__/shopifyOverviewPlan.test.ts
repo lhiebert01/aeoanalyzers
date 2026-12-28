@@ -189,3 +189,21 @@ describe('one-time theme setup card', () => {
     expect(embedState([false, true])).toBe('on');
   });
 });
+
+describe('What AEO Analyzers does for your store', () => {
+  it('is the top card, then plan status, then Start here; no promised outcomes; How it works folded into Keeping track', () => {
+    const t = text(html(PAID, { progress: { audited: false, checked: false, published: false } })).replace(/&#x27;|&apos;/g, "'");
+    const iWhat = t.indexOf('What AEO Analyzers does for your store'), iStatus = t.indexOf('You are subscribed'), iStart = t.indexOf('Start here');
+    expect(iWhat).toBeGreaterThan(-1);
+    expect(iWhat).toBeLessThan(iStatus);
+    expect(iStatus).toBeLessThan(iStart);
+    expect(t).toContain('Audit. Scores how ready your pages are for AI answer engines to read, and tells you what to change.');
+    expect(t).toContain("Citation check. Asks five answer engines your buyers' questions and shows whether they name your store, and which sources they cite.");
+    expect(t).toContain('Publish. Places structured data on your storefront for you, one block at a time, built only from what your store already says.');
+    expect(t).toContain('You stay in control. Nothing is published until you approve it, and you switch the app on in your theme once.');
+    const card = t.slice(iWhat, iStatus);
+    expect(card).not.toMatch(/improv|increas|get cited|guarantee/i);
+    expect(t).not.toContain('How it works');
+    expect(t).toContain('Keeping track');
+  });
+});

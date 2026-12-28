@@ -107,7 +107,6 @@ export function ShopifyApp() {
   return (
     <Shell>
       <h1>AEO Analyzers</h1>
-      <p className="sub">See how AI answer engines describe and recommend {s.name}, and publish structured data built from your own store.</p>
       <nav className="tabs" aria-label="Sections">
         {([['overview', 'Overview'], ['audit', 'Audit'], ['data', 'Structured data'], ['check', 'Citation check'], ['changes', 'Changes']] as [View, string][]).map(([v, l]) => (
           <button key={v} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{l}{running[v] ? ' (running)' : ''}</button>
@@ -131,11 +130,12 @@ function Shell({ children }: { children: React.ReactNode }) {
 export function Overview({ s, onPlan, go = () => {}, plansOpen = false, embed }: { s: Session; onPlan: () => void; go?: (v: 'audit' | 'check' | 'data') => void; plansOpen?: boolean; embed?: 'on' | 'off' | 'unknown' }) {
   const st = s.standing, u = s.usage;
   const [showPlans, setShowPlans] = useState(plansOpen);
-  if (st.plan === 'none') return <PlanPicker s={s} />;
+  if (st.plan === 'none') return <><WhatItDoes /><PlanPicker s={s} /></>;
   const win = usageWindow(st, u.since);
   const next = nextStep(s);
   return (
     <>
+      <WhatItDoes />
       <div className="card">
         <div className="status" role="status">
           <p>You are subscribed to the {s.plans[st.plan].label} plan.</p>
@@ -158,13 +158,8 @@ export function Overview({ s, onPlan, go = () => {}, plansOpen = false, embed }:
       <DevTestBox s={s} />
       <ThemeSwitch s={s} state={embed} />
       <div className="card">
-        <h2>How it works</h2>
-        <ol>
-          <li><strong>Audit.</strong> Each page gets an AEO score with the reasons behind it: structure, content density, clarity and entity signals.</li>
-          <li><strong>Check.</strong> On Starter and Growth, a citation check asks five answer engines (ChatGPT, Claude, Perplexity, Gemini and Grok) questions about your store and your products. Every answer is kept with the sources it cited.</li>
-          <li><strong>Publish.</strong> Product, Organization and FAQ structured data, built only from what your store already says. You review each block and approve it before it goes live.</li>
-          <li><strong>Compare.</strong> The Changes tab records what was published and when, so the next check can be read against it.</li>
-        </ol>
+        <h2>Keeping track</h2>
+        <p>The Changes tab records what was published and when, so the next citation check can be read against it.</p>
       </div>
       <div className="card" style={{ marginTop: 32 }}>
         <button className="linkbtn" aria-expanded={showPlans} aria-controls="plan-cards" onClick={() => setShowPlans((x) => !x)}>{showPlans ? 'Hide plans' : 'Change plan'}</button>
@@ -231,6 +226,21 @@ export function ThemeSwitch({ s, state }: { s: Pick<Session, 'shop' | 'apiKey' |
       {on && <p className="note">Your approved blocks were found on your storefront. To change it later, <a href={href} target="_top">open the theme editor</a>.</p>}
       {state === 'off' && <p className="note" style={{ marginTop: 8 }}>A block you published was not found on your storefront. If you just switched it on and saved, it can take a few minutes to appear.</p>}
       {state === 'unknown' && <p className="note" style={{ marginTop: 8 }}>The app can tell whether it is on once a block is published and your storefront can be read.</p>}
+    </section>
+  );
+}
+
+/** The top card on the Overview: what the app does, in three steps. No promised outcomes. */
+export function WhatItDoes() {
+  return (
+    <section className="card" aria-labelledby="what-title">
+      <h2 id="what-title">What AEO Analyzers does for your store</h2>
+      <ol>
+        <li><strong>Audit.</strong> Scores how ready your pages are for AI answer engines to read, and tells you what to change.</li>
+        <li><strong>Citation check.</strong> Asks five answer engines your buyers&apos; questions and shows whether they name your store, and which sources they cite.</li>
+        <li><strong>Publish.</strong> Places structured data on your storefront for you, one block at a time, built only from what your store already says.</li>
+      </ol>
+      <p style={{ margin: 0 }}>You stay in control. Nothing is published until you approve it, and you switch the app on in your theme once.</p>
     </section>
   );
 }

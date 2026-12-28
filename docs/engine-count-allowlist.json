@@ -714,6 +714,12 @@
    "text": "Same four engines, web search on, five runs each, 120 answers a run.",
    "class": "DATED",
    "note": "December 2026 measurement, monthly series panel v1.1 (four engines); d1 uses the same four"
+  },
+  {
+   "file": "src/shopify/ShopifyApp.tsx",
+   "text": "Asks five answer engines your buyers",
+   "class": "PLAN",
+   "note": "Shopify app, Dec 28 2026 wording by Lindsay: both Shopify plans (Starter and Growth) ask five engines, and this card is shown only inside the Shopify app"
   }
  ]
 }
