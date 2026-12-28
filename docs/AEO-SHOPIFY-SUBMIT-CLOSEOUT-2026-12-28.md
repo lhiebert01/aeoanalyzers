@@ -26,7 +26,7 @@ Deploy for this order: commit ae4fe43, deployment dpl_86o1dAVfenH4MB89GyvJ3amMYE
 | D7 Grok cost | In chat, not in this file | Options and a recommendation are in Flags. |
 | D8 Grok alert email | Fixed in this deploy | The results screen was right. The alert went out before the one retry, and both answers succeeded on the retry. The alert now waits for the retry and says how many recovered, which are excluded, whether it was a timeout, and whether the check was a test on a development store. Your error was a timeout only: the Grok key, balance and limits need nothing. |
 | E Shared code | Done | See section 1a. |
-| F1 Requirements | See section 6 | |
+| F1 Requirements | See sections 6 and 6a | Shopify's AI pre-check: 34 likely passing, 0 likely failing, 1 needs review (the IP allowlist, which only the Dev Dashboard can show). Nothing needed fixing. |
 | F2 Privacy v3 | Wording in section 2 | Published only after your yes. |
 | F3 Listing text | Section 3 | Lengths within Shopify's limits; no promised outcomes; no prices. |
 | F4 Screenshots | Shot list in section 4 | You take them; I resize them to 1600 by 900. |
@@ -170,6 +170,56 @@ Read December 28, 2026 from shopify.dev (App Store requirements, best practices,
 | Storefront speed (Lighthouse) | Pass by design: the embed prints only a small inline block and loads nothing. Not measured. |
 | Submission fee | None named in Shopify's pages. If one appears, stop and send me a screenshot. |
 
+# 6a. Shopify's AI pre-check (App Store self-review)
+
+What I ran: Shopify's own self-review prompt, from Shopify's public AI Toolkit (skills/shopify/references/app-store-review.md, last changed December 1, 2026). As the prompt requires, the live requirement list was fetched with the Shopify CLI (shopify doc fetch, CLI 5.2.9) on December 28, 2026. Each requirement was checked against this codebase. Nothing was installed, and no code was sent to Shopify.
+
+**Summary**
+
+* Likely passing: 34
+* Likely failing: 0
+* Needs review: 1
+* Groups skipped: 9
+
+Note from Shopify's prompt: the self-review covers only the requirements Shopify selected as checkable from code. Shopify still reviews these and others after you submit.
+
+**Needs review**
+
+**3.1.3 Configure and enforce an IP allowlist.** Why this needs attention: the allowlist lives in the Dev Dashboard, so code cannot prove it; Shopify's prompt says never to pass it from code alone. What was detected: the server calls the GraphQL Admin API with the store's own token, so an allowlist is required. Your policy was set to Enforced on December 24 (AWS EC2, us-east-1, where our Vercel functions run). What you do: Dev Dashboard, Settings, IP allowlist, Manage, and check that Enforce IP allowlist is on. What I did: nothing to build; it is a check in step 13 of your submit steps.
+
+**Likely passing, with the evidence** (one line each)
+
+* 1.1.1 Session tokens: App Bridge script tag loaded first (shopify.html); session token verified on the server; no cookies or local storage in the app.
+* 1.1.2, 1.1.7, 1.1.9, 1.1.10, 1.1.15, 1.1.16: no checkout, payment, cart, shipping, refund or lending code.
+* 1.1.3 Themes: no theme install or download; no Themes or Asset API calls.
+* 1.1.4 Factual only: engine answers are shown as returned; structured data is built only from the store's own data (claims-safety guard); no fake reviews or sales notices.
+* 1.1.6, 1.1.8, 1.1.13, 1.1.14: no marketplace, outside POS, product copying or agency matching.
+* 1.2.1 Billing API (appSubscriptionCreate). 1.2.2 A declined charge returns to the app, which reads the live subscription and shows the plan choice again; a reinstall asks for approval again. 1.2.3 Change plan in the app, no support needed.
+* 2.2.1 Admin GraphQL API used. 2.2.3 Latest App Bridge from Shopify's CDN; no old @shopify/app-bridge package. 2.2.4 GraphQL only, no REST Admin calls. 2.2.6, 2.2.7: no admin extensions and no Max modal.
+* 2.3.1 No field asks for a myshopify.com address. 2.3.2 to 2.3.4: Shopify-managed install, then token exchange on first open; a reinstall updates the stored token in place.
+* 3.1.1 HTTPS only (Vercel).
+* 3.2.1 to 3.2.5: none of these permissions are requested (read_products and read_content only).
+* 5.1.1 Theme changes only through the theme app extension. 5.1.3 Setup steps and a deep link to the theme editor's App embeds (the One-time setup card). 5.1.5 No customer data collected.
+
+**Skipped groups**
+
+* 5.2 Payment: no payment extension.
+* 5.3 Payment facilitator: opt-in only.
+* 5.4 Purchase option: no subscription or payment-mandate permissions.
+* 5.5 Product sourcing: opt-in only.
+* 5.6 Checkout customization: no checkout extension.
+* 5.7 Sales channel: no channel extension.
+* 5.8 Post purchase: no post-purchase extension.
+* 5.9 Mobile app builders: opt-in only.
+* 5.10 Donation: opt-in only.
+
+**If you want the copy from your Partner Dashboard as well** (it is the same self-review, but Shopify may show a newer prompt there):
+
+1. Open the Partner Dashboard and click Apps.
+2. Click AEO Analyzers, then Distribution, then Manage submission.
+3. Find the AI self-review command and click Copy.
+4. Paste it into this chat. I run it and report any difference.
+
 # 7. Your steps to submit
 
 Why: Shopify reviews only what is in the listing and the review form, so each field below must be filled before Submit for review appears.
@@ -186,9 +236,10 @@ Why: Shopify reviews only what is in the listing and the review form, so each fi
 10. Open the review page. Paste section 5 into the testing instructions, then type the storefront password where the last line asks for it.
 11. Paste the screencast link.
 12. Check the emergency developer contact (email and phone) is filled in the Partner account.
-13. Let the automated checks finish. If any fails, send me a screenshot.
-14. Press Submit for review.
-15. If Shopify asks for a fee or a card at any step, stop and send me a screenshot before paying.
+13. In the Dev Dashboard, open Settings, then IP allowlist, then Manage, and check that Enforce IP allowlist is on.
+14. Let the automated checks finish. If any fails, send me a screenshot.
+15. Press Submit for review.
+16. If Shopify asks for a fee or a card at any step, stop and send me a screenshot before paying.
 
 # 8. Flags
 
