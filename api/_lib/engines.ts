@@ -33,6 +33,8 @@ export interface EngineAnswer {
    *  from weights alone — measures something different from a grounded citation, so
    *  it's kept out of the citation-win denominator downstream (WO-QA-003 A2). */
   searchInvoked?: boolean;
+  /** True when the answer came back without a web search and was asked once more. */
+  searchRetried?: boolean;
 }
 
 export class MissingKeyError extends Error {
@@ -150,6 +152,9 @@ async function askOpenAI(query: string): Promise<EngineAnswer> {
   const resp: any = await client.responses.create({
     model,
     tools: [{ type: 'web_search_preview' }] as any,
+    // Dec 28 2026 (founder decision): require the search. Without this, ChatGPT answered all 9
+    // buyer questions of a check from memory, so its buyer-question row read "0 of 0".
+    tool_choice: { type: 'web_search_preview' } as any,
     instructions: CONCISE_SYS,
     max_output_tokens: MAX_OUT.openai,
     input: query,
@@ -172,7 +177,7 @@ async function askOpenAI(query: string): Promise<EngineAnswer> {
   const costUsd =
     (u.input_tokens || 0) / 1e6 * 2.5 +
     (u.output_tokens || 0) / 1e6 * 10 +
-    0.01; // web search fee (approx)
+    0.025; // web search fee: OpenAI lists $25 per 1,000 web_search_preview calls on non-reasoning models
 
   return { transcript, sources: uniq(sources), costUsd, model, truncated, searchInvoked };
 }
@@ -295,11 +300,26 @@ async function askGemini(query: string): Promise<EngineAnswer> {
   throw lastErr || new Error('Gemini request failed');
 }
 
+/** Dec 28 2026 (founder decision): Claude and Gemini cannot be made to search on every call, so an
+ *  answer that comes back without a web search is asked once more. The retry's answer is used when
+ *  it searched; otherwise the first stands (still "answered without a web search, not counted").
+ *  Both calls are paid for, so the cost is the sum. A cut-off answer is not retried for this. */
+export function retryUnsearched(ask: (q: string) => Promise<EngineAnswer>): (q: string) => Promise<EngineAnswer> {
+  return async (q: string) => {
+    const first = await ask(q);
+    if (first.searchInvoked || first.truncated) return first;
+    let second: EngineAnswer;
+    try { second = await ask(q); } catch { return { ...first, searchRetried: true }; }
+    const cost = (first.costUsd || 0) + (second.costUsd || 0);
+    return second.searchInvoked ? { ...second, costUsd: cost, searchRetried: true } : { ...first, costUsd: cost, searchRetried: true };
+  };
+}
+
 export const ENGINE_ADAPTERS: Record<Engine, (q: string) => Promise<EngineAnswer>> = {
-  claude: askClaude,
+  claude: retryUnsearched(askClaude),
   openai: askOpenAI,
   perplexity: askPerplexity,
-  gemini: askGemini,
+  gemini: retryUnsearched(askGemini),
   grok: askGrok,
 };
 

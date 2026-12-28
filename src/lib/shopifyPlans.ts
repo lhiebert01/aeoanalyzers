@@ -6,8 +6,8 @@
 //
 //  - Seven-day free trial, given by Shopify on either plan: the audit only (the home page and the
 //    top five product pages). No citation checks and no publishing until the paid period starts.
-//  - Starter, 29 USD a month: 15 audited pages and 3 citation checks a month.
-//  - Growth, 79 USD a month: 50 audited pages and 8 citation checks a month.
+//  - Starter, 49 USD a month (from Dec 28 2026; was 29): 15 audited pages and 3 citation checks a month.
+//  - Growth, 129 USD a month (from Dec 28 2026; was 79): 50 audited pages and 8 citation checks a month.
 //  - Hard monthly caps on both: a page or check past the cap is refused before anything runs.
 
 export type PaidShopPlan = 'starter' | 'growth';
@@ -28,8 +28,8 @@ export const TRIAL_DAYS = 7;
 export const TRIAL_PAGES = 6;
 
 export const SHOP_PLANS: Record<ShopPlan, PlanRules> = {
-  starter: { label: 'Starter', priceUsd: 29, pagesPerPeriod: 15, checksPerPeriod: 3, canPublish: true, panel: 'v1.2' },
-  growth: { label: 'Growth', priceUsd: 79, pagesPerPeriod: 50, checksPerPeriod: 8, canPublish: true, panel: 'v1.2' },
+  starter: { label: 'Starter', priceUsd: 49, pagesPerPeriod: 15, checksPerPeriod: 3, canPublish: true, panel: 'v1.2' },
+  growth: { label: 'Growth', priceUsd: 129, pagesPerPeriod: 50, checksPerPeriod: 8, canPublish: true, panel: 'v1.2' },
   none: { label: 'No plan', priceUsd: 0, pagesPerPeriod: 0, checksPerPeriod: 0, canPublish: false, panel: null },
 };
 

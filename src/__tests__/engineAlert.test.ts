@@ -65,3 +65,28 @@ describe('alertSweepEngineFail', () => {
     await expect(alertSweepEngineFail('grok', 1, 12, 's', T0)).resolves.toBe(true);
   });
 });
+
+// Dec 28 2026 (WO-SUBMIT-001 D8): the alert reports what happened after the one retry, and where.
+describe('alertSweepEngineFail after the retry', () => {
+  it('both rescued: says every answer is counted, never "excluded"; a timeout is not an account problem', async () => {
+    await alertSweepEngineFail('grok', 2, 15, '[error: grok:branded timed out after 30000ms]', T0, { stillFailed: 0, where: 'a test citation check on a Shopify development store' });
+    const m = sent[0].body;
+    expect(m.subject).toBe('[SWEEP-ENGINE-FAIL] grok: 2 of 15 answers failed (all recovered on retry)');
+    expect(m.text).toContain('2 of 15 grok answers failed on the first try in a test citation check on a Shopify development store.');
+    expect(m.text).toContain('All 2 succeeded when asked once more, so every answer is counted. Nothing is excluded.');
+    expect(m.text).not.toMatch(/excluded from scores|customer/);
+    expect(m.text).toContain('The error is a timeout');
+    expect(m.text).not.toContain('prepaid balance');
+  });
+  it('one failed again: says which are excluded and shown under Not counted', async () => {
+    await alertSweepEngineFail('grok', 2, 15, '[error: 429 rate limit]', T0, { stillFailed: 1, where: 'a Shopify citation check' });
+    const m = sent[0].body;
+    expect(m.subject).toBe('[SWEEP-ENGINE-FAIL] grok: 2 of 15 answers failed (1 still failed after retry)');
+    expect(m.text).toContain('1 succeeded when asked once more and are counted. 1 failed again: they are excluded from scores and shown under "Not counted".');
+    expect(m.text).toContain('prepaid balance');
+  });
+  it('no source given: still a customer sweep', async () => {
+    await alertSweepEngineFail('claude', 1, 12, 's', T0, { stillFailed: 1 });
+    expect(sent[0].body.text).toContain('in a customer Citation Sweep');
+  });
+});

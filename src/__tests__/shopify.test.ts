@@ -11,8 +11,8 @@ const sub = (o: Partial<{ name: string; status: string; trialDays: number; creat
 
 describe('Shopify plans (Part C)', () => {
   it('has the two prices and caps the work order sets', () => {
-    expect(SHOP_PLANS.starter).toMatchObject({ priceUsd: 29, pagesPerPeriod: 15, checksPerPeriod: 3 });
-    expect(SHOP_PLANS.growth).toMatchObject({ priceUsd: 79, pagesPerPeriod: 50, checksPerPeriod: 8 });
+    expect(SHOP_PLANS.starter).toMatchObject({ priceUsd: 49, pagesPerPeriod: 15, checksPerPeriod: 3 });
+    expect(SHOP_PLANS.growth).toMatchObject({ priceUsd: 129, pagesPerPeriod: 50, checksPerPeriod: 8 });
   });
   it('reads the plan from the subscription name, billing API or managed pricing', () => {
     expect(planFromSubscriptionName('AEO Analyzers Growth')).toBe('growth');

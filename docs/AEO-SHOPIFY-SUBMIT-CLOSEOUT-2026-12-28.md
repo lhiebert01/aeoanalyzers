@@ -1,0 +1,201 @@
+---
+title: "AEO Analyzers for Shopify: submission close-out"
+subtitle: "WO-AEO-SHOPIFY-SUBMIT-001 Rev B · December 28, 2026 · for one approval pass, then Submit"
+---
+
+# 1. Every item
+
+Deploy for this order: commit DEPLOY_COMMIT, deployment DEPLOY_ID (READY). Earlier deploys today count as done under decision 4: 48ec5fc, 2f6b725, 7e3980b and 2b832bd.
+
+| Item | Status | How I checked |
+|---|---|---|
+| A1 Plan status, trial date, plans behind Change plan, Your current plan, usage dates | Done (68d37c6, 48ec5fc) | Rendered tests for no plan, trial and paid (src/__tests__/shopifyOverviewPlan.test.ts); the live app bundle carries every string. You saw paid Starter on Quillfen. |
+| A2 Start here card | Done (48ec5fc) | Tests for each step in order: Run your audit, Run a citation check, Review structured data; each button opens its tab. |
+| A3 What AEO Analyzers does card | Done (7e3980b) | "How it works" was folded into a short "Keeping track" card. Step links left out (decision 3). |
+| A4 Development store button | Done (68d37c6) | Shown only when Shopify marks the store as a development store (its partnerDevelopment flag) or it is on our test list. Tests prove a real store never sees it. The server also refuses a no-trial plan for any other store and always marks it a test charge. Hidden once the plan is paid. |
+| A5 Setup card | Done, line added in this deploy | "Already switched it on? You can ignore this card." shows until the card reads On. On or Not on yet is read from the storefront with the permissions the app has. Reading the switch itself is after-launch item 20. |
+| B1 Organization block on the home page | Yours (Rev B) | Open Structured data with the storefront password typed on the Audit tab, and tell me whether the card shows On and the Organization block shows the second-copy note. |
+| B2 Second copy beside the theme's | Done, wording changed in this deploy | Yes, it is a second copy. Answer engines can read both; the only risk is two blocks stating different facts. The note now says so and asks the merchant to compare the preview with the theme's block. Remove the Quillfen copy after the screenshots and the video (decision 2). |
+| C1 to C3 Audit table and wording | Done (48ec5fc) | Shared code: one table for both products, out of 100, and neutral wording applied to every audit. Your single-page Quillfen audit and one aeoanalyzers.com page confirm it live. |
+| D1 Web search | Done in this deploy | ChatGPT's call now requires the search; Claude and Gemini are asked once more when an answer comes back without one. A live call to each engine on December 28: ChatGPT searched with the search required; Gemini's first answer had no search, the retry did. Measured cost per check: after your next check. |
+| D2 One label rule | Done (2b832bd) | Tested on nine real by-name answers from your check. The summary line counts with the same rule. |
+| D3 Gemini sources | Done (2b832bd) | A live Gemini answer stored six real site addresses and no redirects. They count in "Sites the engines cited most". |
+| D4 Grok sources | Done (2b832bd) | Only the sources the answer cites are kept. On some by-name answers Grok cites 60 or more inline, so every list shows the first 10 with "and N more", and the cited-sites count uses those same 10. |
+| D5 "Keeps running" sentence | True, no change | The check runs as a server job: the request returns at once, the app asks for its state every 5 seconds, and reopening the tab picks up a running check. Your check ran on the server from 21:01:52 to 21:05:53 UTC. I could not reload it myself; please reload once during your next check. If a check ever passes the server's 5-minute limit it is marked failed, not counted, and the screen says so. |
+| D6 "3 of 5 engines have answered" | After launch (item 19) | Needs per-engine progress recorded while the check runs. |
+| D7 Grok cost | In chat, not in this file | Options and a recommendation are in Flags. |
+| D8 Grok alert email | Fixed in this deploy | The results screen was right. The alert went out before the one retry, and both answers succeeded on the retry. The alert now waits for the retry and says how many recovered, which are excluded, whether it was a timeout, and whether the check was a test on a development store. Your error was a timeout only: the Grok key, balance and limits need nothing. |
+| E Shared code | Done | See section 1a. |
+| F1 Requirements | See section 6 | |
+| F2 Privacy v3 | Wording in section 2 | Published only after your yes. |
+| F3 Listing text | Section 3 | Lengths within Shopify's limits; no promised outcomes; no prices. |
+| F4 Screenshots | Shot list in section 4 | You take them; I resize them to 1600 by 900. |
+| F5 Screencast | Script in section 4 | Shopify requires one. You record it. |
+| F6 Reviewer instructions | Section 5 | Covers every point you named. |
+| Pricing (your exception, December 28) | Done in this deploy | Starter 49 USD a month, Growth 129 USD a month; allowances, five engines and the 7-day trial unchanged. Changed in src/lib/shopifyPlans.ts (the price Shopify's billing charges and the plan cards show) and in its test, src/__tests__/shopify.test.ts. The listing text, privacy v3 and reviewer instructions name no price, so nothing changed there. The aeoanalyzers.com prices are untouched. The listing's own pricing section is filled in by you (step 8). |
+| Quillfen on the old 29 USD test charge | No action needed | Shopify keeps an existing subscription at the price it was approved at. Quillfen stays on Starter with every allowance, and nothing is billed on a development store. New installs, including the reviewer's, are charged 49 or 129 USD. To see the new price on Shopify's charge page anyway: Overview, Change plan, choose Growth and approve the test charge, then Change plan, choose Starter and approve again. |
+| G After-launch list | Done | Items 10 to 20 added to AFTER-LAUNCH-LIST-2026-12-25.md. The first job after submission is still WO-AEO-STRATEGY-SUMMARY-001 Rev A. |
+
+# 1a. Shared with aeoanalyzers.com
+
+* Audit score table (C1, C2): shared. Both products use one table. The web reports, roadmap and Word file still use the model's own rows (after-launch item 9).
+* Audit wording (C3): shared. Both products change together.
+* Web search (D1): shared. Web sweeps now require ChatGPT's search and retry Claude and Gemini too.
+* Labels (D2): Shopify only. The web product has no "uses the name" label.
+* Gemini and Grok sources (D3, D4): shared. Both products store and show them the same way.
+* Grok alert (D8): shared. Web sweep alerts get the same fix.
+* Running screen and progress line (D5, D6): Shopify only.
+
+# 2. Privacy version 3, for your approval
+
+[What changed from version 2: a line on the storefront password, which the app uses for one request and never stores; a line on structured data the merchant publishes; and the date, December 28, 2026.]
+
+## AEO Analyzers for Shopify
+
+**What the app can read.** The app asks Shopify for two permissions: reading products and reading store content. It doesn't ask for customers, orders or payment details, and it never sees them.
+
+**Your storefront password.** If your store is password protected, you can type the storefront password in the app so it can read your pages. It is used for that one request and is never stored.
+
+**What we store, and why.**
+
+* Your store's Shopify address, name, plan and the access token Shopify issues to the app, so the app can work for you.
+* A count of the pages you audit and the citation checks you run, so your plan's monthly limits can be applied.
+* Your audit scores and advice, so you can see them again.
+* Each citation check: the questions you asked, the answers the engines gave and the sources they cited, so you can read and download the results.
+* A log of structured data you publish or remove, with the date of each change.
+
+**Structured data you publish.** When you approve a block, the app saves it in your store as app data. It appears on your storefront only while the AEO structured data switch is on in your theme. You can remove any block in the app at any time.
+
+**How long we keep it.** We keep it while the app is installed. When you uninstall, we erase the store's access tokens at once. Shopify then sends us an erase request 48 hours later, and we delete everything we hold for your store, including stored answers.
+
+**Who processes it.** Your store's public pages are scored by a language model, either Google Gemini, OpenAI or Anthropic. Your check questions are sent to the answer engines in your plan: ChatGPT (OpenAI), Claude (Anthropic), Perplexity, Gemini (Google) and Grok (xAI). We store the answers they return. Our database and hosting are provided by Supabase and Vercel.
+
+**Training.** We do not use your store's data to train any model. The business terms of OpenAI (ChatGPT), Anthropic (Claude) and Perplexity say they don't train their models on content sent through their APIs. Google's terms say the same for paid Gemini API use. We have not confirmed xAI's terms for Grok, so we make no statement about how xAI uses what Grok is sent.
+
+[Note, xAI: still not confirmed. If you read xAI's API terms and tell me they say xAI doesn't train on API content, I replace that sentence before publishing.]
+
+**Email and reviews.** We don't email merchants without consent, and we don't offer anything in exchange for reviews.
+
+**Billing.** All charges are made by Shopify and appear on your Shopify bill. We never see your payment details.
+
+**Requests.** Shopify forwards data requests and erase requests to us, and we answer them. The app holds no customer data, so a customer request has nothing to return or erase.
+
+# 3. Listing text
+
+Shopify's limits are in brackets. Every field is within its limit.
+
+**App name** (30 characters): AEO Analyzers
+
+**App introduction** (100 characters, 85 used):
+See whether AI assistants name your store, and publish the structured data they read.
+
+**App details** (500 characters, 489 used):
+Shoppers now ask AI assistants where to buy. AEO Analyzers asks ChatGPT, Claude, Perplexity, Gemini and Grok the questions your buyers ask, records whether each answer names your store, and shows the sites and pages each engine cites. It audits your home page and top products, then drafts Product, Organization and FAQ structured data from what your store already says, for you to approve before anything is published. One app, inside your Shopify admin, with no tools to stitch together.
+
+**Feature list** (80 characters each):
+1. Ask five AI answer engines your buyers' questions and see if your store is named
+2. See which sites and pages the engines cite in each answer
+3. Audit your home page and top products for what AI assistants can read
+4. Publish Product, Organization and FAQ structured data after you approve it
+5. Read and download every answer, with the sources behind it
+
+# 4. Screenshots and the screencast
+
+**Save your screenshots in:** C:\Users\Linds\Downloads\_FROM-AGENTS\aeo-analyzers\shopify\screenshots\raw\
+I resize them into C:\Users\Linds\Downloads\_FROM-AGENTS\aeo-analyzers\shopify\screenshots\1600x900\
+
+**Before every shot:** use Quillfen Snow Goods. On the Audit tab, press Hide on the storefront password, or leave the field empty. Do not open Change plan, because it shows prices. Capture only the page below the browser's address bar, with no taskbar or desktop showing (Windows: press Windows + Shift + S and drag a box). Make the browser window wide, about 1600 pixels if you can.
+
+**The app icon** is ready: C:\Users\Linds\Downloads\_FROM-AGENTS\aeo-analyzers\shopify\AEO-ANALYZERS-APP-ICON-1200.png (1200 by 1200, no text).
+
+**Shot list** (Shopify asks for 3 to 6, at 1600 by 900):
+
+1. Overview tab, top of the page: the card "What AEO Analyzers does for your store", the plan status and the Start here card. Change plan stays closed.
+2. Audit tab after an audit: the headline score and the table with Entity, Content density, Clarity and Structure, out of 100. The password field is hidden or empty.
+3. Citation check tab after a check: the summary lines and the table for the five engines.
+4. Citation check tab: one answer opened, showing its label and "Sources the engine cited".
+5. Structured data tab: the setup card showing On, and one block with its preview open.
+6. Changes tab: the list of what was published and when.
+
+**Screencast script** (Shopify requires one; aim for 2 to 3 minutes, in English). Record with the Snipping Tool (Windows + Shift + R) or the Xbox Game Bar (Windows + Alt + R). Do not open Change plan and do not show the password.
+
+1. Show the store admin, open Apps, open AEO Analyzers. Say: "AEO Analyzers runs inside the Shopify admin. This is a development store."
+2. Overview. Say: "The Overview shows what the app does, the plan, and one next step. On a development store, a box offers the Starter plan without the trial, as a test charge."
+3. Audit tab. Type the storefront password in its field without pressing Show, and run the audit. Say: "The audit scores the home page and top products for how ready they are for AI answer engines, with the reasons behind each score."
+4. Citation check tab. Run the check, or show the last result. Say: "The check asks five answer engines the buyers' questions, three times each, and shows whether they name the store and which sources they cite. On a password-protected development store every count is zero, and some engines say the store does not exist. That is the expected result."
+5. Structured data tab. Tick the approval box on one block and press Publish. Press "Open my theme and turn it on", show App embeds, turn on AEO structured data, and press Save. Come back and show the card reading On. Say: "Nothing is published until the merchant approves it, and the theme switch is turned on once."
+6. Changes tab. Say: "Every change is recorded with its date, so the next check can be read against it."
+
+# 5. Reviewer instructions
+
+Paste this into the testing instructions field when you submit. Type the storefront password only in that field, where the line asks for it.
+
+1. Install AEO Analyzers on a development store from its App Store listing page (or from the install link Shopify gives reviewers), approve the permissions, and open it from Apps in the store admin.
+2. On the Overview tab, find the box titled "For testing on a development store" and click "Start Starter now, without the trial". Approve the test charge. Nothing is billed. This box appears only on development stores. On a real store, both plans start with a 7-day free trial that covers the audit, and citation checks and publishing begin when the paid plan starts.
+3. Audit tab: click the audit button to score the home page and top products. If the storefront is password protected, type the storefront password in the field on the Audit tab.
+4. Citation check tab: keep the drafted buyer questions and click the button. It takes 2 to 5 minutes. You can leave the tab and come back. A development store is password protected, so the answer engines cannot read it: every count will be zero, and some engines will say the store does not exist. This is the expected result on a development store.
+5. Structured data tab: on one product, tick the approval box and click Publish. Then, in the card "One-time setup: allow AEO Analyzers to show on your storefront", press "Open my theme and turn it on". Shopify's theme editor opens on App embeds. Turn on the switch beside AEO structured data and press Save. The card shows "On" once the published block is found on the storefront.
+6. Changes tab: it lists what was published and when.
+
+A demo store with the app installed: quillfen-snow-goods.myshopify.com. Storefront password: (type it here when you submit).
+
+# 6. Shopify's requirements for a public app
+
+Read December 28, 2026 from shopify.dev (App Store requirements, best practices, submit for review).
+
+| Requirement | Result |
+|---|---|
+| Embedded, latest App Bridge loaded first | Pass |
+| GraphQL Admin API only | Pass |
+| Expiring offline access tokens | Pass |
+| IP allowlist enforced in the Dev Dashboard | Pass (you enforced it December 24: AWS us-east-1, where our servers run) |
+| Valid TLS certificate | Pass |
+| Only needed permissions (read products, read content) | Pass |
+| Installs from Shopify, OAuth at once, then opens the app | Pass |
+| Shopify Billing for all charges; plan change without support | Pass |
+| Trial terms accurate (7 days) | Pass. Shopify recommends 14 days; that is advice, not a rule. |
+| Compliance webhooks (data request, customer erase, shop erase) | Pass |
+| Storefront network declaration (allowed sources) | Pass |
+| No error pages or blocking bugs during review | Pass on our tests; your review pass confirms |
+| Privacy policy link | Needs you: publish privacy v3, then enter https://aeoanalyzers.com/privacy in the listing |
+| Demo screencast | Needs you: record it (section 4) |
+| Test instructions and storefront password | Needs you: paste section 5 and type the password in that field |
+| Emergency developer contact (email and phone) | Needs you, in the Partner account |
+| App icon 1200 by 1200, no text | Ready (section 4) |
+| 3 to 6 screenshots at 1600 by 900, no prices, no browser chrome | Needs you (section 4) |
+| App name 30 characters or fewer | Pass (13) |
+| Introduction 100, details 500, features 80 each | Pass (85, 489, longest 80) |
+| No stats, guarantees, reviews or prices in listing text or images | Pass |
+| Automated checks on the review page | Shopify runs them when you open the review page |
+| Storefront speed (Lighthouse) | Pass by design: the embed prints only a small inline block and loads nothing. Not measured. |
+| Submission fee | None named in Shopify's pages. If one appears, stop and send me a screenshot. |
+
+# 7. Your steps to submit
+
+Why: Shopify reviews only what is in the listing and the review form, so each field below must be filled before Submit for review appears.
+
+1. Tell me yes or no on privacy v3. I publish it and tell you when it is live.
+2. Take the six screenshots in section 4 and save them in the raw folder. Tell me when they are saved, and I resize them.
+3. Record the screencast in section 4 and upload it as an unlisted video. Keep its link.
+4. On Quillfen, press Remove from my store on the Organization block. Do this after steps 2 and 3.
+5. Open the Dev Dashboard, open AEO Analyzers, then Distribution, then the App Store listing.
+6. Enter the listing text from section 3, field by field.
+7. Upload the icon and the six resized screenshots, with alt text for each.
+8. In the listing's pricing section, enter two monthly plans with a 7-day free trial: Starter, 49 USD a month, 15 audited pages and 3 citation checks a month; Growth, 129 USD a month, 50 audited pages and 8 citation checks a month. This is the only place a price appears.
+9. Enter https://aeoanalyzers.com/privacy as the privacy policy link.
+10. Open the review page. Paste section 5 into the testing instructions, then type the storefront password where the last line asks for it.
+11. Paste the screencast link.
+12. Check the emergency developer contact (email and phone) is filled in the Partner account.
+13. Let the automated checks finish. If any fails, send me a screenshot.
+14. Press Submit for review.
+15. If Shopify asks for a fee or a card at any step, stop and send me a screenshot before paying.
+
+# 8. Flags
+
+1. **Grok model.** Switch Grok from grok-4.7 to grok-4.3, a setting with no code change? On one by-name question it cost about a quarter as much and gave a similar answer. It changes the Grok series on web sweeps from that date, which the reports would note. Recommended default: yes, after one comparison check.
+2. **Privacy v3.** Publish it as written? Recommended default: yes.
+3. **xAI training sentence.** Keep "We have not confirmed xAI's terms for Grok" until you read them? Recommended default: yes.
+4. **Free trial length.** Keep 7 days (Shopify suggests 14 but does not require it)? Recommended default: yes, keep 7.
+5. **App icon.** Use the chip mark icon made today? Recommended default: yes.
+6. **llms.txt.** Build it after launch, at low priority? Recommended default: yes.
+7. **Address line.** Change "APT 301" to "Suite 301" where it appears? Recommended default: yes.

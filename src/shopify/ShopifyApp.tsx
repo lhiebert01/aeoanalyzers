@@ -214,6 +214,7 @@ export function ThemeSwitch({ s, state }: { s: Pick<Session, 'shop' | 'apiKey' |
         {state === 'off' && <span className="pill warn">Not on yet</span>}
       </div>
       <p>Shopify does not let any app add anything to your public pages until you switch it on in your theme. Publish means you approve a block. This switch means the app may place your approved blocks on your pages. Both must be on, or nothing reaches your storefront.</p>
+      {!on && <p className="note">Already switched it on? You can ignore this card.</p>}
       {!on && (
         <>
           <ol>
@@ -470,7 +471,7 @@ function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; 
               {p.themeHas === false && <span className="pill">Missing from this page</span>}
               {p.themeHas === null && p.kind !== 'faq' && <span className="pill">Theme not checked</span>}
             </div>
-            {p.themeHas === true && <p className="note">Your theme already prints {p.kind === 'organization' ? 'Organization' : 'Product'} structured data on this page. Publishing this block adds a second {p.kind === 'organization' ? 'Organization' : 'Product'} block next to it. Publish it only if you want this version as well; otherwise the theme's block is enough.</p>}
+            {p.themeHas === true && <p className="note">Your theme already prints {p.kind === 'organization' ? 'Organization' : 'Product'} structured data on this page, so publishing this block adds a second one beside it. Answer engines can read both. If the two state different facts, an engine may use either, so compare the preview below with what your theme shows, and publish only if this block adds something the theme&apos;s does not.</p>}
             <details style={{ marginTop: 8 }}><summary>Preview the exact JSON-LD</summary><pre>{JSON.stringify(p.jsonld, null, 2)}</pre></details>
             {p.published
               ? <button className="btn secondary" disabled={busy === id} onClick={() => act(p, 'unpublish')}>{busy === id ? 'Removing…' : 'Remove from my store'}</button>

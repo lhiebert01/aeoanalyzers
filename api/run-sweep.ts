@@ -440,16 +440,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // WO-010 C: the alert fires on the FIRST failure, before the retry, so a partial outage is
     // visible even when the retry rescues every answer. Founder decision 14 Oct: one or more
     // failed answers emails once, then that engine is quiet for 24 hours.
-    for (const eng of [...new Set(failedIdx.map((i) => runs[i].engine))]) {
-      const engFailed = failedIdx.filter((i) => runs[i].engine === eng);
-      const engTotal = runs.filter((r) => r.engine === eng).length;
-      await alertSweepEngineFail(eng, engFailed.length, engTotal, (runs[engFailed[0]].transcript || '').slice(0, 200));
-    }
+    // Dec 28 2026: the alert is still sent for every first failure (so a partial outage is visible
+    // even when the retry rescues every answer), but AFTER the retry, so it reports the outcome:
+    // rescued answers are counted; only answers that failed again are excluded and badged.
+    const firstErrors = new Map(failedIdx.map((i) => [i, (runs[i].transcript || '').slice(0, 200)]));
+    let retried = false;
     if (failedIdx.length && deadline - Date.now() > SWEEP_CALL_TIMEOUT_MS + 5_000) {
       await sleep(Number(process.env.SWEEP_RETRY_BACKOFF_MS || 3000)); // back-off before the one retry
       const again = await pool(failedIdx, CONCURRENCY, (i) => askOne(tasks[i]));
       // A run that fails again says so in its stored transcript, so a saved view can say "after retry".
       failedIdx.forEach((i, k) => { runs[i] = again[k].errored && again[k].transcript !== NOT_ASKED ? { ...again[k], transcript: again[k].transcript.replace(/\]\s*$/, ` ${RETRIED_MARK}]`) } : again[k]; });
+      retried = true;
+    }
+    const where = access.tier === 'shopify'
+      ? ((req as any).__shopifyEntitlement?.devStore ? 'a test citation check on a Shopify development store' : 'a Shopify citation check')
+      : access.tier === 'admin' ? 'an admin test Citation Sweep' : 'a customer Citation Sweep';
+    for (const eng of [...new Set(failedIdx.map((i) => tasks[i].engine))]) {
+      const engFailed = failedIdx.filter((i) => tasks[i].engine === eng);
+      const engTotal = runs.filter((r) => r.engine === eng).length;
+      const stillFailed = engFailed.filter((i) => runs[i].errored).length;
+      await alertSweepEngineFail(eng, engFailed.length, engTotal, firstErrors.get(engFailed[0]) || '', Date.now(), retried ? { stillFailed, where } : { where });
     }
 
     const summary = aggregateSweep(runs, { domain, brand }, competitors);

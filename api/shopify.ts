@@ -257,7 +257,7 @@ async function runCheck(c: Ctx, info: any, input: { brandedQueries: string[]; ca
       domain: info.primaryDomain?.host || c.shop, brand: info.name, brandedQueries: input.brandedQueries,
       categoryQueries: input.categoryQueries, competitors: [], panel: SHOP_PLANS[c.st.plan].panel, runsPerQuery: 3, persist: true,
     },
-    __shopifyEntitlement: { shop: c.shop, spentThisMonthUsd: spentUsd, monthlyCapUsd: capUsd },
+    __shopifyEntitlement: { shop: c.shop, spentThisMonthUsd: spentUsd, monthlyCapUsd: capUsd, devStore: isDevStore(c.shop, info) },
   };
   let status = 200; let payload: any = null;
   const fakeRes: any = { status(s: number) { status = s; return this; }, json(p: any) { payload = p; return this; }, setHeader() { return this; } };

@@ -64,7 +64,9 @@ export function effectiveSweepCapUsd(panel: CapPanel, monthlyCapUsd: number, spe
 // answer was $0.876, a branded "is it legit" question). The guard ratchets these up if a call
 // ever costs more.
 export const CALL_RESERVE_USD: Record<string, number> = {
-  grok: 0.9, claude: 0.05, openai: 0.02, perplexity: 0.01, gemini: 0.002,
+  // Dec 28 2026: claude and gemini may be asked twice (retry when no search ran); openai pays a
+  // required search on every call.
+  grok: 0.9, claude: 0.1, openai: 0.04, perplexity: 0.01, gemini: 0.004,
 };
 
 /** Transcript of a call the spend ceiling declined: an errored run, never an engine failure. */

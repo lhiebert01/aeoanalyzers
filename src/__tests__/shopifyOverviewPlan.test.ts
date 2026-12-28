@@ -181,6 +181,10 @@ describe('one-time theme setup card', () => {
     const unk = plain(await card('unknown'));
     expect(unk).not.toMatch(/Not on yet| On /);
     expect(unk).toContain(STEPS[0]);
+    // WO-SUBMIT-001 A5: the ignore line shows whenever the steps show, never once it reads On.
+    expect(off).toContain('Already switched it on? You can ignore this card.');
+    expect(unk).toContain('Already switched it on? You can ignore this card.');
+    expect(on).not.toContain('You can ignore this card');
   });
   it('the server reads the state from the storefront only', async () => {
     const { embedState } = await import('../../api/shopify');
