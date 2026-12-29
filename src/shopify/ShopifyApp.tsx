@@ -419,8 +419,9 @@ function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; 
   const [locked, setLocked] = useState(false);
   const [embed, setEmbed] = useState<'on' | 'off' | 'unknown'>('unknown');
   const [loadedWith, setLoadedWith] = useState<string | null>(null);
-  const [canPublish, setCanPublish] = useState(false);
+  const [canPublish, setCanPublish] = useState<boolean | null>(null); // null until the store's plan is known
   const [e, setE] = useState<string | null>(null);
+  const [blockErr, setBlockErr] = useState<{ id: string; msg: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [approved, setApproved] = useState<Record<string, boolean>>({});
   const load = () => {
@@ -434,13 +435,13 @@ function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; 
   useEffect(() => { if (visible && loadedWith !== password.trim()) load(); }, [visible, password]);
   const act = async (p: Proposal, action: 'publish' | 'unpublish') => {
     const id = `${p.kind}:${p.target}`;
-    setBusy(id); setE(null);
+    setBusy(id); setE(null); setBlockErr(null);
     try {
       await call(action, { kind: p.kind, target: p.target, password: password.trim() || undefined });
       toast(action === 'publish' ? 'Published' : 'Removed');
       setApproved((a) => ({ ...a, [id]: false }));
       await load();
-    } catch (x: any) { setE(x.message); }
+    } catch (x: any) { setBlockErr({ id, msg: x.message }); }
     setBusy(null);
   };
   return (
@@ -450,7 +451,7 @@ function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; 
         <h2>Structured data from your own store</h2>
         <p>Each block below is built only from what your store already says: product titles, descriptions, prices, availability, images, SKUs and barcodes from your products; your store name, address, logo and the social profiles your home page links to; and questions and answers already on your pages. Nothing is made up. A field your store leaves empty is left out.</p>
         <p className="note">Where your theme already publishes a type, the app says so. Publishing a second copy of the same type is usually not needed.</p>
-        {!canPublish && <p className="note"><strong>Publishing starts when your paid plan begins.</strong> You can preview every block now.</p>}
+        {canPublish === false && <p className="note"><strong>Publishing starts when your paid plan begins.</strong> You can preview every block now.</p>}
         {e && <p className="err">{e}</p>}
       </div>
       {!list && !e && <div className="card"><p>Building the blocks from your store…</p></div>}
@@ -481,6 +482,7 @@ function StructuredData({ s, password, visible = true, onEmbed }: { s: Session; 
                   <button className="btn" disabled={!canPublish || !approved[id] || busy === id} onClick={() => act(p, 'publish')}>{busy === id ? 'Publishing…' : 'Publish'}</button>
                 </div>
               )}
+            {blockErr?.id === id && <p className="err" role="alert">{blockErr.msg}</p>}
           </div>
         );
       })}

@@ -41,7 +41,7 @@ const UA = 'AEOAnalyzers/1.0 (+https://aeoanalyzers.com)';
 interface Ctx { shop: string; userId: string | null; token: string; row: ShopRow; st: ShopStanding; sub: SubscriptionInfo | null }
 
 const SHOP_QUERY = `query {
-  shop { id name url primaryDomain { url host } currencyCode plan { partnerDevelopment } metafield(namespace: "$app:aeo", key: "organization") { id } }
+  shop { id name url primaryDomain { url host } currencyCode plan { partnerDevelopment } metafield(namespace: "$app:aeo", key: "organization") { id } metafields(namespace: "$app:aeo", first: 250) { nodes { key } } }
   currentAppInstallation { id activeSubscriptions { id name status trialDays createdAt test } }
 }`;
 
@@ -148,14 +148,13 @@ const PRODUCTS_QUERY = `query($n: Int!, $q: String) {
       category { name }
       media(first: 10) { nodes { ... on MediaImage { image { url } } } }
       variants(first: 100) { nodes { price sku barcode availableForSale } }
-      metafield(namespace: "$app:aeo", key: "jsonld") { id }
     }
   }
 }`;
 
 function toProduct(n: any, currency: string): ShopifyProduct & { published: boolean; category?: string } {
   return {
-    published: !!n.metafield?.id, category: n.category?.name || undefined,
+    published: false, category: n.category?.name || undefined,
     id: n.id, handle: n.handle, title: n.title, description: n.description, vendor: n.vendor, productType: n.productType,
     onlineStoreUrl: n.onlineStoreUrl, images: (n.media?.nodes || []).map((m: any) => m?.image?.url).filter(Boolean), currency,
     variants: (n.variants?.nodes || []).map((v: any) => ({ price: v.price, sku: v.sku, barcode: v.barcode, availableForSale: v.availableForSale })),
@@ -176,11 +175,31 @@ async function productByHandle(c: Ctx, info: any, handle: string): Promise<(Shop
   return n && n.handle === handle ? toProduct(n, info.currencyCode || 'USD') : null;
 }
 
-// ── Published structured data lives in app-owned metafields ($app:aeo), one per owner: the shop
-//    (Organization), each product (Product) and each page (FAQ). Only this app can read or write
-//    them. The theme app extension (shopify/extensions/aeo-structured-data) prints each one on its
-//    own page; turning the app embed off, or removing the app, stops the output.
-const MF: Record<string, { key: string }> = { organization: { key: 'organization' }, product: { key: 'jsonld' }, faq: { key: 'faq' } };
+// ── Published structured data lives in app-owned metafields ($app:aeo), all on the SHOP. The app
+//    asks only for read_products and read_content, and Shopify lets an app write a metafield on a
+//    product or page only with write access to that product or page (Dec 29 2026 defect: "Access
+//    denied for metafieldsSet"). A shop-owned app metafield needs no write scope, so each block is
+//    one shop metafield keyed by what it describes: organization, product_<id>, faq_<page id>. Only
+//    this app can read or write them. The theme app extension (shopify/extensions/aeo-structured-data)
+//    prints each one on its own page by the same key; turning the app embed off, or removing the
+//    app, stops the output.
+export function blockMetafield(shopGid: string, kind: string, itemGid: string): { ownerId: string; key: string } {
+  const num = String(itemGid).split('/').pop() || '';
+  if (kind === 'organization') return { ownerId: shopGid, key: 'organization' };
+  if ((kind === 'product' || kind === 'faq') && /^\d+$/.test(num)) return { ownerId: shopGid, key: `${kind}_${num}` };
+  throw new ShopifyHttpError(400, 'Nothing to change.');
+}
+
+/** Keys of the blocks this app has published on the store, read with the shop. */
+function publishedKeys(info: any): Set<string> {
+  return new Set<string>((info.metafields?.nodes || []).map((n: any) => String(n.key)));
+}
+
+/** A failed publish or removal, said plainly. Shopify's own wording goes to the server log only. */
+function plainShopifyError(x: any, what: 'published' | 'removed'): ShopifyHttpError {
+  console.error('[SHOPIFY-METAFIELD]', what, x?.message);
+  return new ShopifyHttpError(502, `Shopify did not accept the change, so nothing was ${what}. Please try again in a minute. If it happens again, write to us at aeoanalyzers.com/contact.`);
+}
 
 async function setMetafield(c: Ctx, ownerId: string, key: string, value: Record<string, unknown>) {
   const d = await adminGraphql(c.shop, c.token, `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { field message } } }`, {
@@ -198,7 +217,7 @@ async function deleteMetafield(c: Ctx, ownerId: string, key: string) {
   if (errs.length) throw new ShopifyHttpError(502, `Shopify did not remove it: ${errs[0].message}`);
 }
 
-const PAGES_QUERY = `query($q: String) { pages(first: 20, query: $q) { nodes { id handle title body isPublished metafield(namespace: "$app:aeo", key: "faq") { id } } } }`;
+const PAGES_QUERY = `query($q: String) { pages(first: 20, query: $q) { nodes { id handle title body isPublished } } }`;
 
 async function shopInfo(c: Ctx, info: any, password?: string): Promise<{ si: ShopInfo; homeHtml: string | null }> {
   const url = storeUrl(info);
@@ -209,17 +228,17 @@ async function shopInfo(c: Ctx, info: any, password?: string): Promise<{ si: Sho
 
 /** Build one block from the store's own data, server side, with the id of what it belongs to.
  *  The browser never supplies the JSON. */
-async function buildBlock(c: Ctx, info: any, kind: string, target: string, password?: string): Promise<{ ownerId: string; ld: Record<string, unknown> | null } | null> {
-  if (kind === 'organization') return { ownerId: info.id, ld: organizationJsonLd((await shopInfo(c, info, password)).si) };
+async function buildBlock(c: Ctx, info: any, kind: string, target: string, password?: string): Promise<{ itemId: string; ld: Record<string, unknown> | null } | null> {
+  if (kind === 'organization') return { itemId: info.id, ld: organizationJsonLd((await shopInfo(c, info, password)).si) };
   if (kind === 'product') {
     const p = await productByHandle(c, info, target);
-    return p ? { ownerId: p.id, ld: productJsonLd(p, { name: info.name, url: storeUrl(info) }) } : null;
+    return p ? { itemId: p.id, ld: productJsonLd(p, { name: info.name, url: storeUrl(info) }) } : null;
   }
   if (kind === 'faq') {
     const d = await adminGraphql(c.shop, c.token, PAGES_QUERY, { q: `handle:${JSON.stringify(target)}` });
     const pg = (d.pages?.nodes || []).find((x: any) => x.handle === target);
     if (!pg) return null;
-    return { ownerId: pg.id, ld: faqJsonLd(extractFaq(pg.body || ''), `${storeUrl(info)}/pages/${pg.handle}`) };
+    return { itemId: pg.id, ld: faqJsonLd(extractFaq(pg.body || ''), `${storeUrl(info)}/pages/${pg.handle}`) };
   }
   return null;
 }
@@ -337,6 +356,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const n = Math.max(1, Math.min(c.st.rules.pagesPerPeriod - 1, 49));
         const products = await topProducts(c, info, n);
         const out: any[] = [];
+        const keys = publishedKeys(info);
         const homeTypes = homeHtml ? [...existingJsonLdTypes(themeOnly(homeHtml))] : null;
         // Is the app embed on? Only knowable on a page where a block is published and the page could be
         // read: the embed prints that block (data-aeo-analyzers) only when it is switched on.
@@ -346,6 +366,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         for (const p of products) {
           const ld = productJsonLd(p, si);
           if (!ld) continue;
+          p.published = keys.has(blockMetafield(info.id, 'product', p.id).key);
           let types: string[] | null = null;
           try { const r = await fetchStorePage(new URL(String(ld.url)), password); types = r.locked ? null : [...existingJsonLdTypes(themeOnly(r.html))]; if (!r.locked && p.published) embedSeen.push(/data-aeo-analyzers=["']product["']/.test(r.html)); } catch { types = null; }
           out.push({ kind: 'product', target: p.handle, title: p.title, jsonld: ld, themeHas: types ? (types.includes('Product') || types.includes('ProductGroup')) : null, published: p.published });
@@ -355,7 +376,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const pairs = extractFaq(pg.body || '');
           if (!pairs.length) continue;
           const pageUrl = `${si.url}/pages/${pg.handle}`;
-          out.push({ kind: 'faq', target: pg.handle, title: `${pg.title} (FAQ, ${pairs.length} questions)`, jsonld: faqJsonLd(pairs, pageUrl), themeHas: null, published: !!pg.metafield?.id });
+          out.push({ kind: 'faq', target: pg.handle, title: `${pg.title} (FAQ, ${pairs.length} questions)`, jsonld: faqJsonLd(pairs, pageUrl), themeHas: null, published: keys.has(blockMetafield(info.id, 'faq', pg.id).key) });
         }
         return res.status(200).json({ proposals: out, canPublish: checkAllowance(c.st, 'publish').allowed, locked: homeHtml === null, embed: embedState(embedSeen) });
       }
@@ -374,9 +395,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'publish') {
           ld = built.ld;
           if (!ld) return res.status(422).json({ error: 'There is nothing from your store to build this from. Nothing was published.' });
-          await setMetafield(c, built.ownerId, MF[kind].key, ld);
+          const mf = blockMetafield(info.id, kind, built.itemId);
+          await setMetafield(c, mf.ownerId, mf.key, ld).catch((x) => { throw plainShopifyError(x, 'published'); });
         } else {
-          await deleteMetafield(c, built.ownerId, MF[kind].key);
+          const mf = blockMetafield(info.id, kind, built.itemId);
+          await deleteMetafield(c, mf.ownerId, mf.key).catch((x) => { throw plainShopifyError(x, 'removed'); });
         }
         await db('shopify_changes', { method: 'POST', prefer: 'return=minimal', body: { shop: c.shop, kind, target, action: action === 'publish' ? 'published' : 'removed', jsonld: ld, approved_by: c.userId } });
         return res.status(200).json({ ok: true, jsonld: ld });
