@@ -348,3 +348,35 @@ Then I add ImprovMX's two mail records and its SPF line in Vercel DNS. Resend ke
 
 **Grok time limit.** After you submit, raise the per-call limit for Grok only, from 30 to 60 seconds? The time limit is one setting for all engines today, so Grok alone needs a small code change, a few lines and a test. Recommended default: yes, at the same time as the comparison check.
 
+
+# 11. December 29: product block publish defect, fixed
+
+## Your answers, recorded
+
+Flag 9: yes, after you submit and at the time of the comparison check, Grok alone goes to 60 seconds. support@ and press@: ImprovMX forwarding to the contact-form Gmail, steps sent in chat; I add the DNS records and send the test after you finish.
+
+## The cause
+
+The app asks Shopify only for read_products and read_content, and Shopify lets an app write its data onto a product or a page only with write access to that product or page. Organization worked because it is saved on the shop itself, which needs no write access; Product and FAQ blocks were saved on the product or page, so Shopify refused them.
+
+## The fix, with the same two permissions
+
+Every block is now saved on the shop as the app's own data, one entry per item: organization, product_ followed by the product number, and faq_ followed by the page number. The theme block reads the same entry on each product page and FAQ page. Remove from my store deletes the same entry. FAQ blocks had the same cause and are fixed in the same change. The install screen, the listing, privacy version 3 and the requirements check do not change: the privacy text says the app "saves it in your store as app data", which is still true.
+
+Also fixed, a line or two each: the note "Publishing starts when your paid plan begins" no longer shows while the tab is loading, and a failed publish or removal now shows a plain message beside the block you pressed.
+
+## Released
+
+Server: commit c76d4bf, Vercel deployment dpl_5vE1ySwsz8QXSFun3Hi8CgyeTYN6, READY. Theme block: app version aeo-analyzers-4, released to users. Every api/ route gave its usual response after the deploy. Gate: typecheck clean, 1109 tests passed, build passed with 6 of 6 pages prerendered, grants check passed.
+
+## Why the earlier checks missed it
+
+Shopify enforces this permission only on its own servers, at the moment of a real write, and no earlier test made a real write to a product. The live test on Quillfen published the Organization block, which works, and no product block was published before the screencast. The AI pre-check reads the listing, the app settings and the requirements, not what happens when a button is pressed. The new test ties three things together: the permissions in the app settings, where the server saves each block, and where the theme block reads it. I broke the fix on purpose once and the test failed, as it should.
+
+## Reviewer instructions and screencast
+
+No step changes. The reviewer still publishes one product block and removes it, and the labels and buttons have the same names.
+
+## Proof on Quillfen Snow Goods
+
+Pending your run of the steps in chat. I fill this in from the app's change log, the server log and the store's own data once you have done them.
