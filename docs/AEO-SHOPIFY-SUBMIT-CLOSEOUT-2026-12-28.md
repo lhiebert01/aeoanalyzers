@@ -276,7 +276,7 @@ Shopify's pages state no character limit for these fields; the form shows its ow
 
 **Category:** primary tag Store design > Site optimization > SEO. Secondary tag: Store management > Operations > Analytics. Changing a tag later needs an appeal, so this is the pair to choose now. Under structured features, tick only the features the app does, such as structured data or schema markup and an SEO audit. Leave the rest unticked.
 
-**Support email:** support@aeoanalyzers.com. This address does not exist yet: the repository only uses press@ and forms@. Flag 8 below.
+**Support email:** support@pigenai.com. Decided December 29: the catch-all Email Routing rule on pigenai.com forwards every address there to your Gmail, so it works today. support@aeoanalyzers.com is not used (section 11).
 
 **Support page:** https://aeoanalyzers.com/contact (live; the form sends to your inbox).
 
@@ -402,3 +402,9 @@ DNS added in Vercel on December 29: MX mx1.improvmx.com (10) and mx2.improvmx.co
 ## Proof records at 3:40 PM Central
 
 The change log for quillfen-snow-goods has no product publish or removal since the fix went live. The last entries are the Organization removal and publish at 2:58 PM, before the fix.
+
+## Mail decision, December 29 evening
+
+ImprovMX is not used for aeoanalyzers.com: the free plan allows one domain, which bookmobile.app already uses, and ImprovMX refused aeoanalyzers.com. I removed the three records added today (the two ImprovMX mail server records and the root SPF line). The domain's DNS is back to this morning's nine records: the Google verification record, the three records the site sends mail through (resend._domainkey, and the send subdomain's SPF and mail server records), three CAA records and two Vercel address records. Fresh lookups at Vercel's name server, Google (8.8.8.8) and Cloudflare (1.1.1.1) show no mail server record for aeoanalyzers.com, and the only root TXT record is the Google verification. No more test messages are sent from your Gmail. The listing's support email is support@pigenai.com. Nothing in the Shopify app, the listing text, the reviewer instructions or the privacy page shows support@aeoanalyzers.com; only this close-out named it. After you submit, I propose moving the DNS for aeoanalyzers.com to your Cloudflare account so Email Routing can forward support@ and press@.
+
+The proof records note above stands as a record of what the change log showed at 3:40 PM. The proof itself is filled in only when you say the test is done.
