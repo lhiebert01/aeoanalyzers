@@ -384,3 +384,21 @@ Pending your run of the steps in chat. I fill this in from the app's change log,
 ## Audit allowance reset on Quillfen, for the screencast retake
 
 Before: Starter plan, December period from December 1. 15 of 15 audited pages used, so 0 left. 2 of 3 citation checks used, so 1 left. I removed only the 15 December page-audit count entries for quillfen-snow-goods, after saving a copy. Plan limits, the code that enforces them and the citation check count are unchanged, and the audit results on the Audit tab are kept. After: 15 audited pages left and 1 citation check left, which stays unused.
+
+## Audit wording: no promised or predicted outcomes
+
+Fixed in the shared audit code, so the Shopify app and aeoanalyzers.com changed together: commit c685570, Vercel deployment dpl_46WuS7vwvM4MtxrhHW6guG2caiH5, READY. The scoring instructions now ask for what the page has, what it lacks and what to add, with "so that answer engines can ..." where a reason is needed. A check on the finished text rewrites any sentence that predicts an outcome, and removes it if it cannot be rewritten. It covers the summary, the Why text, What to change on this page and the checklist. It runs on every new audit, when a Shopify audit is saved, when saved Shopify audits are shown, and when a saved audit opens on aeoanalyzers.com, so the Word download is covered too. Scores and the four parts do not change. Of the 15 Quillfen audits on record, 22 fields had such wording before and none after. A new test checks real sentences before and after, and it failed when I switched the check off. No Quillfen audit or citation check was used.
+
+Three lines from the Quillfen home page audit, before and after:
+
+1. Before: "To become a primary Source of Truth for answer engines, the site can expand entity details by integrating Product schema for featured items, ..." After: "The site can expand entity details by integrating Product schema for featured items, ..."
+2. Before: "Adding Product schema markup for featured snowboards on the homepage will help search engines parse inventory details directly." After: "Add Product schema markup for featured snowboards on the homepage so that answer engines can parse inventory details directly."
+3. Before: "Adding technical specifications such as board length, flex rating, core material, and sidecut radius will increase citable data density." After: "Add technical specifications such as board length, flex rating, core material, and sidecut radius."
+
+## support@ and press@ mail
+
+DNS added in Vercel on December 29: MX mx1.improvmx.com (10) and mx2.improvmx.com (20), and the root SPF line for ImprovMX. Both are live at Vercel and at Google's public resolver. Test messages to support@, press@ and an address with no alias bounced at 3:29 PM Central with "Relay not permitted": ImprovMX did not yet have aeoanalyzers.com on an account. I test again once the ImprovMX sign-up is done.
+
+## Proof records at 3:40 PM Central
+
+The change log for quillfen-snow-goods has no product publish or removal since the fix went live. The last entries are the Organization removal and publish at 2:58 PM, before the fix.
