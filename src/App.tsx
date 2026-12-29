@@ -29,6 +29,7 @@ import { isAllZeroAnalysis, ALL_ZERO_BANNER } from './lib/inputSafety';
 import { scoreRows } from './lib/scoreRows';
 import { SCORE_VS_SWEEP } from './content/scoreVsSweep';
 import { getOrganizationJsonLd, getWebSiteJsonLd, getBreadcrumbJsonLd, getPricingJsonLd } from './lib/json-ld';
+import { applyNoOutcomeWording } from './lib/outcomeWording';
 
 type View = 'analyzer' | 'checker' | 'sweeps' | 'history' | 'payments' | 'settings' | 'auth' | 'admin' | 'guide' | 'landing' | 'privacy' | 'terms' | 'press';
 
@@ -640,8 +641,8 @@ export default function App() {
       const data = JSON.parse(raw);
       if (item.is_duel) {
         setDuelResult({
-          user: data.user || data,
-          competitor: data.competitor || { score: item.competitor_score, criteria: [], recommendations: [], summary: '', citationProbability: 0 },
+          user: applyNoOutcomeWording(data.user || data),
+          competitor: applyNoOutcomeWording(data.competitor || { score: item.competitor_score, criteria: [], recommendations: [], summary: '', citationProbability: 0 }),
           verdict: data.verdict || 'Historical data only.',
           winner: data.winner || (item.score > item.competitor_score ? 'user' : 'competitor')
         });
@@ -650,7 +651,8 @@ export default function App() {
         setCompetitorUrl(item.competitor_url);
         setIsDuel(true);
       } else {
-        setResult(data);
+        // Saved before the Dec 29 2026 wording rule: re-checked on open, so no predicted outcome shows.
+        setResult(applyNoOutcomeWording(data));
         setDuelResult(null);
         setUrl(item.url);
         setIsDuel(false);

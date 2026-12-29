@@ -9,6 +9,7 @@ import {
   conditionalizeMetricInstruction,
 } from "../lib/claimsSafety";
 import { neutralTone } from "../lib/neutralTone";
+import { applyNoOutcomeWording } from "../lib/outcomeWording";
 import { extractJsonLdNodes, extractTruthRecord } from "../lib/truthRecord";
 import { generateSchema } from "../lib/schemaGenerator";
 import { detectFirstPersonBlank } from "../lib/personIdentity";
@@ -368,6 +369,7 @@ export async function analyzeWebsite(url: string, html: string, crawler?: Crawle
     - criteria: Array of {name, score (0-10), feedback}.
 
     WORDING ABOUT THE SITE: neutral and constructive. Describe what the page has and what to add next. Never write "suffers from", "severely", "fluff", "poor", "terrible" or similar judgments of the owner's work.
+    NO PREDICTED OUTCOMES in summary, criteria feedback, recommendations or checklist: say what the page has, what it lacks and what to add. Never promise or predict a result. Never write "will increase", "will help", "will improve", "improve", "boost", "guarantee", "ensure", "get cited", "more likely to be cited", or "source of truth". Where a reason is needed, write "so that answer engines can read ..." (for example: "Add Product JSON-LD so that answer engines can read each price and SKU."), never "will".
     - recommendations: List of specific, actionable steps.
     - citationProbability: A 0-100 TECHNICAL-READINESS score for citation on the site's core topic — how well-structured/extractable the page is for an answer engine. This is a readiness estimate, NOT a measured or guaranteed real-world citation rate (a live Citation Sweep measures the actual rate). Do not present it as odds that the site will be cited.
     - schemaSnippet: A COMPLETE, ready-to-deploy JSON-LD block using ONLY values that literally appear on the page (no inferred names). Use @type Organization with name, url, and logo (use actual logo URL if found in the HTML, otherwise use a placeholder path). Include hasOfferCatalog with @type OfferCatalog listing ONLY user-facing services — things a customer can actually sign up for, buy, or use (a dedicated page, a CTA, or something the hero says you "get"). DO NOT list internal architecture as services (anything named "...Layer", "...Engine", "...Framework", "...Model", "...Pipeline", "...System" is internal, not a buyable service). List AT MOST 4 offers; if the page has more user-facing services, keep the 4 strongest. Each item MUST have a "name" using industry-standard terminology and a "description" with technical specifics drawn from the page (not marketing adjectives, not invented specs). Include areaServed. Output valid JSON only (no script tags).
@@ -1169,6 +1171,10 @@ export function applyAccuracyGuards(
   if (Array.isArray(result.implementationChecklist)) {
     for (const item of result.implementationChecklist) if (item && typeof item.action === 'string') item.action = neutralTone(item.action);
   }
+
+  // Dec 29 2026: no promised or predicted outcomes in audit text (both products). Wording only;
+  // scores and the four parts are untouched.
+  applyNoOutcomeWording(result as any);
 
   return result;
 }

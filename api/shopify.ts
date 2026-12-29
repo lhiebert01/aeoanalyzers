@@ -31,6 +31,7 @@ import { sweepCapUsd } from '../src/lib/sweepCaps.js';
 import runSweep from './run-sweep.js';
 import { waitUntil } from '@vercel/functions';
 import { leanStoreHtml } from '../src/lib/shopifyHtml.js';
+import { applyNoOutcomeWording } from '../src/lib/outcomeWording.js';
 
 export const config = { maxDuration: 300 };
 
@@ -329,7 +330,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       case 'audit-save': {
         const u = ownPage(String(b.url || ''), info, c.shop);
-        const result = b.result || {};
+        const result = applyNoOutcomeWording(b.result || {});
         // Keep the score and the reasons only; no page HTML is stored.
         const slim = {
           score: Number(result.score) || 0, summary: String(result.summary || '').slice(0, 2000),
@@ -347,6 +348,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           db(`shopify_changes?shop=eq.${encodeURIComponent(c.shop)}&select=kind,target,action,created_at&order=created_at.desc&limit=200`),
           db(`shopify_checks?shop=eq.${encodeURIComponent(c.shop)}&select=sweep_id,created_at&order=created_at.desc&limit=50`),
         ]);
+        // Audits saved before the Dec 29 2026 wording rule are re-checked on the way out.
+        for (const a of Array.isArray(audits) ? audits : []) if (a?.result) applyNoOutcomeWording(a.result);
         return res.status(200).json({ audits, changes, checks, usage: await usage(c) });
       }
 
