@@ -380,3 +380,7 @@ No step changes. The reviewer still publishes one product block and removes it, 
 ## Proof on Quillfen Snow Goods
 
 Pending your run of the steps in chat. I fill this in from the app's change log, the server log and the store's own data once you have done them.
+
+## Audit allowance reset on Quillfen, for the screencast retake
+
+Before: Starter plan, December period from December 1. 15 of 15 audited pages used, so 0 left. 2 of 3 citation checks used, so 1 left. I removed only the 15 December page-audit count entries for quillfen-snow-goods, after saving a copy. Plan limits, the code that enforces them and the citation check count are unchanged, and the audit results on the Audit tab are kept. After: 15 audited pages left and 1 citation check left, which stays unused.
