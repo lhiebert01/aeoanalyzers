@@ -11,6 +11,8 @@
 //  - Every other request: the same page as before.
 // Logs carry the shop and the outcome only, never a token.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isShopDomain, verifySessionToken, offlineToken } from './_lib/shopify.js';
 
 const APP_HANDLE = () => process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers';
@@ -32,13 +34,21 @@ export function route(q: Record<string, unknown>): { redirect?: string; exchange
 }
 
 let page: string | null = null;
+/** The built page (dist/shopify.html, bundled with this function), or the same file from this
+ *  deployment. Anything that is not the app page is refused, never served. */
 async function html(req: VercelRequest): Promise<string> {
   if (page) return page;
-  const r = await fetch(`https://${req.headers.host || 'aeoanalyzers.com'}/shopify.html`, { signal: AbortSignal.timeout(8_000) });
-  if (!r.ok) throw new Error(`page ${r.status}`);
-  page = await r.text();
+  let t = '';
+  try { t = readFileSync(join(process.cwd(), 'dist', 'shopify.html'), 'utf8'); } catch { /* fall back below */ }
+  if (!isAppPage(t)) {
+    const r = await fetch(`https://${req.headers.host || 'aeoanalyzers.com'}/shopify.html`, { redirect: 'manual', signal: AbortSignal.timeout(8_000) });
+    t = r.status === 200 ? await r.text() : '';
+  }
+  if (!isAppPage(t)) throw new Error('the app page was not found');
+  page = t;
   return page;
 }
+export const isAppPage = (t: string) => t.includes('name="shopify-api-key"') && t.includes('app-bridge.js');
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');

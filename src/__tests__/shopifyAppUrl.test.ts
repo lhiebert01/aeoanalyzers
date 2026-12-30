@@ -38,3 +38,13 @@ describe('the app URL after install', () => {
     expect(route({ shop: 'evil.example' })).toEqual({});
   });
 });
+
+describe('only the app page is served', () => {
+  it('accepts the built page and refuses a login page or an empty body', async () => {
+    const { isAppPage } = await import('../../api/shopify-app');
+    const { readFileSync } = await import('node:fs');
+    expect(isAppPage(readFileSync('shopify.html', 'utf8'))).toBe(true);
+    expect(isAppPage('<!DOCTYPE html><html data-dpl-id="x"><head><title>Login</title></head></html>')).toBe(false);
+    expect(isAppPage('')).toBe(false);
+  });
+});
