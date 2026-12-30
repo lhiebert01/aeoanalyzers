@@ -496,3 +496,24 @@ Plan 2:
 3. Tell me the time of each step. I report what Shopify returned from the server log and the store's subscription record.
 
 The reviewer instructions need no change if the test passes.
+
+## Test charge only for development stores (December 29 night, done before submission)
+
+You said yes. Released as one change set and one deploy: commit 35dc610, deployment dpl_3GTFG8gC18fiS6Q6sNehcmKmSjCR, READY in production.
+
+* A development store always gets a test charge. That is a store Shopify marks as a development store, or a store on our per-store test list (the hosting setting SHOPIFY_NO_TRIAL_SHOPS). Every other store gets a real charge.
+* The global December 24 test setting is no longer read. The per-store list was already what made the reviewer path work, so the box "For testing on a development store" and the no-trial test charge behave as before for every store on it.
+* Prices, the trial rule, allowances, wording and screens are unchanged.
+* Gate: tsc 0, 1142 tests passed and 4 skipped, build 0, grants check 0. The 6 new tests failed against the old code and pass now. Every api route answered POST {} with its usual code.
+* Quillfen Snow Goods and the AEO Analyzers Test Store are unaffected. Both stay on Starter, ACTIVE, and both are on the per-store list, so any new charge on them is still a test charge.
+
+**Marking a store that is not a development store as a test store:**
+1. Open vercel.com, project aeo-app1, Settings, Environment Variables.
+2. Find SHOPIFY_NO_TRIAL_SHOPS and choose Edit. The value is hidden, so type the whole list again: aeo-analyzers-test-store.myshopify.com,quillfen-snow-goods.myshopify.com,THE-STORE.myshopify.com (the reviewer's store address, commas and no spaces).
+3. Save.
+4. Open Deployments, choose the top Production deployment, open its menu and choose Redeploy. A saved setting takes effect only after a redeploy.
+5. When it shows Ready, ask the reviewer to reload the app. The box appears on the Overview tab.
+
+You can also send me the store address and I do steps 1 to 5.
+
+The reviewer instructions stay word for word as they are.
