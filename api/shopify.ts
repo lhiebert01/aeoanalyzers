@@ -71,6 +71,19 @@ export function isDevStore(shop: string, info: any, list = process.env.SHOPIFY_N
   return list.split(',').map((x) => x.trim()).filter(Boolean).includes(shop) || info?.plan?.partnerDevelopment === true;
 }
 
+/** What appSubscriptionCreate is sent. A development store (isDevStore: Shopify's flag, or our
+ *  per-store list SHOPIFY_NO_TRIAL_SHOPS) always gets a test charge; any other store gets a real
+ *  charge. Only a development store may skip the trial. */
+export function subscriptionArgs(plan: PaidShopPlan, shop: string, info: any, skipTrial: boolean, firstAt?: number, now = Date.now(), list?: string) {
+  const dev = isDevStore(shop, info, list);
+  const usedDays = firstAt ? Math.floor((now - firstAt) / 86_400_000) : 0;
+  const trialDays = dev && skipTrial ? 0 : firstAt ? Math.max(0, TRIAL_DAYS - usedDays) : TRIAL_DAYS;
+  return {
+    name: SUBSCRIPTION_NAME[plan], trialDays, test: dev,
+    lineItems: [{ plan: { appRecurringPricingDetails: { price: { amount: SHOP_PLANS[plan].priceUsd, currencyCode: 'USD' }, interval: 'EVERY_30_DAYS' } } }],
+  };
+}
+
 /** The page without this app's own blocks (data-aeo-analyzers), so "the theme already publishes this
  *  type" never counts a block the app itself printed. */
 export const themeOnly = (html: string) => html.replace(/<script\b[^>]*\bdata-aeo-analyzers=[^>]*>[\s\S]*?<\/script>/gi, '');
@@ -415,7 +428,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if ((process.env.SHOPIFY_BILLING || 'api') === 'managed') {
           return res.status(200).json({ confirmationUrl: `https://admin.shopify.com/store/${handle}/charges/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}/pricing_plans` });
         }
-        const rules = SHOP_PLANS[plan];
         const returnUrl = `https://admin.shopify.com/store/${handle}/apps/${process.env.SHOPIFY_APP_HANDLE || 'aeo-analyzers'}`;
         // One trial per store: a store that subscribed before gets only the trial days it has left
         // (counted from its first subscription), so changing plan never resets or extends the trial.
@@ -423,16 +435,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // full test can publish on a paid test plan; it applies to no real merchant's store.
         const prior = await adminGraphql(c.shop, c.token, `query { currentAppInstallation { allSubscriptions(first: 25, sortKey: CREATED_AT) { nodes { createdAt } } } }`).catch(() => null);
         const firstAt = (prior?.currentAppInstallation?.allSubscriptions?.nodes || []).map((n: any) => Date.parse(n.createdAt)).filter(Number.isFinite).sort()[0];
-        const usedDays = firstAt ? Math.floor((Date.now() - firstAt) / 86_400_000) : 0;
-        const noTrialShop = isDevStore(c.shop, c.info) && b.trial === false;
-        const trialDays = noTrialShop ? 0 : firstAt ? Math.max(0, TRIAL_DAYS - usedDays) : TRIAL_DAYS;
         const d = await adminGraphql(c.shop, c.token, `mutation($name: String!, $returnUrl: URL!, $trialDays: Int, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
           appSubscriptionCreate(name: $name, returnUrl: $returnUrl, trialDays: $trialDays, test: $test, lineItems: $lineItems, replacementBehavior: APPLY_IMMEDIATELY) {
             confirmationUrl userErrors { field message }
-          } }`, {
-          name: SUBSCRIPTION_NAME[plan], returnUrl, trialDays, test: process.env.SHOPIFY_BILLING_TEST === '1' || noTrialShop,
-          lineItems: [{ plan: { appRecurringPricingDetails: { price: { amount: rules.priceUsd, currencyCode: 'USD' }, interval: 'EVERY_30_DAYS' } } }],
-        });
+          } }`, { ...subscriptionArgs(plan, c.shop, c.info, b.trial === false, firstAt), returnUrl });
         const errs = d.appSubscriptionCreate?.userErrors || [];
         if (errs.length) return res.status(502).json({ error: `Shopify: ${errs[0].message}` });
         return res.status(200).json({ confirmationUrl: d.appSubscriptionCreate.confirmationUrl });
