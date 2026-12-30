@@ -407,6 +407,14 @@ Your answer, December 29 evening: yes, now, before you submit. Done as proposed,
 
 Quillfen's 30 saved audits: 19 had a row with a score and no Why text before, none after. Of those 19 rows, 14 now show the model's own note and 5 show the plain line. A new test uses real Quillfen headings, including "Content Structure & Clarity" and a run with no Clarity note; it failed with the old code and passes with the fix. Gate: typecheck clean, 1136 tests passed, build passed with 6 of 6 pages prerendered, grants check passed.
 
+Released: commit f5918fa, Vercel deployment dpl_5gGs7DXEwSSiMWoyMjsfux3wdUiS, READY. The live shared code on aeoanalyzers.com and in the Shopify app carries the new rule, and every api/ route gave its usual response.
+
+Proof on Quillfen: at 6:27 PM Central on December 29 you ran a new audit. The Home page card (score 46) showed a real explanation in all four rows, Entity, Content density, Clarity and Structure. No row was empty and none needed the plain line.
+
+Correction to my check instruction: I wrote that reloading the Audit tab would show the saved 4:35 PM run. It does not. After a reload the Audit tab is empty until an audit is run; the saved audits are stored and listed on the Changes tab. This is after-launch item 22, not fixed now.
+
+Listing picture 02: 02-audit.png in the final set now comes from the 6:27 PM Home page card. The other five pictures and the alt text are unchanged. When I next touch the screenshots\1600x900 folder, I take 02-audit.png from your newest AEO-Shopify-Listing-Screenshots-FINAL.zip and do not rebuild it.
+
 Quillfen allowance: 15 of 15 audited pages had been used, so 0 were left. I removed the 15 December page-audit count entries again, after saving a copy. After: 15 audited pages left, and 1 citation check left, which stays unused.
 
 ## Audit allowance reset on Quillfen, for the screencast retake
@@ -436,3 +444,7 @@ The change log for quillfen-snow-goods has no product publish or removal since t
 ImprovMX is not used for aeoanalyzers.com: the free plan allows one domain, which bookmobile.app already uses, and ImprovMX refused aeoanalyzers.com. I removed the three records added today (the two ImprovMX mail server records and the root SPF line). The domain's DNS is back to this morning's nine records: the Google verification record, the three records the site sends mail through (resend._domainkey, and the send subdomain's SPF and mail server records), three CAA records and two Vercel address records. Fresh lookups at Vercel's name server, Google (8.8.8.8) and Cloudflare (1.1.1.1) show no mail server record for aeoanalyzers.com, and the only root TXT record is the Google verification. No more test messages are sent from your Gmail. The listing's support email is support@pigenai.com. Nothing in the Shopify app, the listing text, the reviewer instructions or the privacy page shows support@aeoanalyzers.com; only this close-out named it. After you submit, I propose moving the DNS for aeoanalyzers.com to your Cloudflare account so Email Routing can forward support@ and press@.
 
 The proof records note above stands as a record of what the change log showed at 3:40 PM. The proof itself is filled in only when you say the test is done.
+
+## Hold until Shopify approves (December 29 evening)
+
+From now until Shopify approves the app, no change to the Shopify app or to the code it shares with aeoanalyzers.com, unless a Shopify reviewer asks for one or you say so. Reviewers test during that time. Waiting as well: the Grok comparison check and model switch, the Grok time limit (Flag 9), the Cloudflare DNS proposal for aeoanalyzers.com, WO-AEO-STRATEGY-SUMMARY-001 Rev A, and after-launch items 22 and 23. You fill in the listing form and press Submit yourself.
