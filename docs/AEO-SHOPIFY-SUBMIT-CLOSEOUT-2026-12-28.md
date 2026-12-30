@@ -448,3 +448,51 @@ The proof records note above stands as a record of what the change log showed at
 ## Hold until Shopify approves (December 29 evening)
 
 From now until Shopify approves the app, no change to the Shopify app or to the code it shares with aeoanalyzers.com, unless a Shopify reviewer asks for one or you say so. Reviewers test during that time. Waiting as well: the Grok comparison check and model switch, the Grok time limit (Flag 9), the Cloudflare DNS proposal for aeoanalyzers.com, WO-AEO-STRATEGY-SUMMARY-001 Rev A, and after-launch items 22 to 25 (the Audit tab keeping its last result, an audit download, a password field on the Structured data tab, and the guided path with a trustworthy before and after; findings and sizes are in the after-launch list). You fill in the listing form and press Submit yourself.
+
+## Pricing method before submit (December 29 night)
+
+**Recommendation: select Manual pricing (legacy).** The app already charges through the Billing API, and that works with no code change. The reviewer's no-trial test charge is possible only with manual pricing.
+
+Answers to the pricing check:
+
+1. **Who turned on Shopify App Pricing.** Not me. I have no access to the Partner Dashboard, and I never changed a pricing setting. Shopify's documentation says App Pricing is "the default for new public apps", so it was most likely on when the listing was created. I can't tell you the date. The shopify-test private plan at 0 USD is the test plan Shopify's documentation describes in the Private plans section. Nothing in the app's code names it or uses it.
+2. **What a new charge does with App Pricing on.** Shopify's documentation says: "Once you opt in to Shopify App Pricing, you can't create new recurring application charges using the Billing API." It doesn't publish the exact error text. The app shows Shopify's refusal word for word as "Shopify: ..." in place of the approval page. That affects Starter, Growth and the development store no-trial test charge alike, so the reviewer's step 2 would fail. I could not run the real test myself. The Shopify command line tool refused both development stores ("you don't have access to this dev store"), and the stores' access keys can be read only by the live server. Server logs from the last 48 hours show no refused charge. The test below needs your clicks after you switch.
+3. **A plan bought on Shopify's own plan page.** The app reads the store's active subscription in api/shopify.ts (the query at line 46, used at lines 53 to 55). src/lib/shopifyPlans.ts then turns the subscription name into Starter or Growth (planFromSubscriptionName) and sets the allowances (standing). A plan named "Starter" or "Growth" would get 15 pages and 3 checks, or 50 and 8. But Shopify's App Pricing pages say not to rely on that query for App Pricing plans, and they offer no way to skip the trial for one store. So under App Pricing the reviewer would sit in the 7-day trial with no citation check and no publishing. Fixing that is code, a deploy and a new test, during the hold.
+4. **Recommendation: A, Manual pricing (legacy).**
+* Your Settings page shows this option, described as "Define pricing plans in code with the Billing API, and host your own pricing page".
+* It needs no code change. The live setting is already "Billing API".
+* Under manual pricing the plans shown on the listing are only for display. The charge itself comes from the code.
+* The Yearly default billing frequency belongs to App Pricing and no longer applies once you switch.
+5. **Prices.** Unchanged: Starter 49 USD a month, Growth 129 USD a month, 7-day free trial on both, 15 pages and 3 checks on Starter, 50 and 8 on Growth, five engines on both.
+6. **Code change.** None for the switch.
+
+**One finding to decide before Submit.** The live setting that marks every charge as a test charge has been on since December 24, when I set it for testing. It has not been changed since. Left on, a real merchant who installs after approval would approve a test charge and never be billed. The fix is one line, so that development stores always get a test charge and real stores a real one, plus a test and one deploy, about 20 minutes. **Should I make it now, before Submit? Default: yes.** No: it waits until after approval, and merchants who install before it goes out are not billed.
+
+**What to enter on the listing (Manual pricing).**
+
+Plan 1:
+* Display name: Starter
+* Price: 49 USD, billed every month
+* Free trial: 7 days
+* Feature lines:
+* 15 audited pages a month
+* 3 citation checks a month, five answer engines
+* Publish the structured data blocks you approve
+* The free trial covers the audit of your home page and top five products
+
+Plan 2:
+* Display name: Growth
+* Price: 129 USD, billed every month
+* Free trial: 7 days
+* Feature lines:
+* 50 audited pages a month
+* 8 citation checks a month, five answer engines
+* Publish the structured data blocks you approve
+* The free trial covers the audit of your home page and top five products
+
+**Proof after you switch (your clicks, then I read the server log and the store records).**
+1. On the AEO Analyzers Test Store, open the app, go to Change plan and choose Growth. Approve the test charge if Shopify shows one. This makes a brand new Billing API charge.
+2. For a fresh install: in the Partner Dashboard, create a new development store, install AEO Analyzers on it, click "Start Starter now, without the trial", approve the test charge, then run one audit.
+3. Tell me the time of each step. I report what Shopify returned from the server log and the store's subscription record.
+
+The reviewer instructions need no change if the test passes.
