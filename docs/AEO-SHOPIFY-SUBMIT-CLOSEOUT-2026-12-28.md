@@ -399,11 +399,15 @@ Section 5 is correct word for word. Every button and label it names is unchanged
 
 A reviewer does not need either block left published on Quillfen. Reviewers install on their own development store and publish there (section 5, step 5), and with the password they see only Quillfen's storefront, which keeps the theme's own structured data. Removing both matches your decision 2. One effect: with nothing published, Quillfen's setup card shows the note that it can tell once a block is published, instead of On. Publish any block again if you need On for a later recording.
 
-## Audit row with a score and no Why text (after launch, item 21)
+## Audit row with a score and no Why text (item 21, done before submission)
 
 The Why text and the score come from two different places. The score is one of the four fixed parts; the Why text comes from the model's own criteria, which have free names, and each criterion goes under the first part its name matches. On the 4:35 PM home page run the model named a criterion "Content Structure & Clarity". Clarity is checked before Structure, so the note went under Clarity and Structure was left empty. Of the 33 Shopify audits on record, 19 have at least one such empty row (17 Clarity, 2 Structure). The 5:20 PM home page run had all four filled. The same table is on aeoanalyzers.com.
 
-Proposed fix: when a criterion's name names two parts, its note goes under each, and a part still left empty shows "No separate note for this part in this run." About 10 lines and a test, in the shared code. Do it after launch? Default: yes.
+Your answer, December 29 evening: yes, now, before you submit. Done as proposed, in the shared table code, so the Shopify Audit tab and aeoanalyzers.com changed together. A note whose name names two parts goes under both rows, and a scored part still without a note shows "No separate note for this part in this run." "Structured data" counts as the Entity part only, so it no longer reads as page structure. The table is built each time an audit is shown, so saved audits are covered without a new audit. The Word download has no Why column: its table lists the four scores, and every model note is printed under its own heading, so nothing there was empty. Scores, the four parts, the outcome wording check, the permissions, the listing text, the reviewer instructions and the privacy page are unchanged.
+
+Quillfen's 30 saved audits: 19 had a row with a score and no Why text before, none after. Of those 19 rows, 14 now show the model's own note and 5 show the plain line. A new test uses real Quillfen headings, including "Content Structure & Clarity" and a run with no Clarity note; it failed with the old code and passes with the fix. Gate: typecheck clean, 1136 tests passed, build passed with 6 of 6 pages prerendered, grants check passed.
+
+Quillfen allowance: 15 of 15 audited pages had been used, so 0 were left. I removed the 15 December page-audit count entries again, after saving a copy. After: 15 audited pages left, and 1 citation check left, which stays unused.
 
 ## Audit allowance reset on Quillfen, for the screencast retake
 
