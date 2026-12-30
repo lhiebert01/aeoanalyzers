@@ -517,3 +517,34 @@ You said yes. Released as one change set and one deploy: commit 35dc610, deploym
 You can also send me the store address and I do steps 1 to 5.
 
 The reviewer instructions stay word for word as they are.
+
+## Pricing method and billing proof (December 30, Central)
+
+**Pricing method:** Manual pricing (legacy). Public plans on the listing:
+* starter: 49 USD a month, 7-day trial
+* growth: 129 USD a month, 7-day trial
+
+The listing's feature lines are limited to 40 characters. They read "3 citation checks a month, 5 engines" (8 on growth), "Publish structured data you approve" and "Free trial covers a 6-page audit". The app's plan cards say the same at greater length. After-launch item 27 keeps the two in step.
+
+**Release:** commit 35dc610, deployment dpl_3GTFG8gC18fiS6Q6sNehcmKmSjCR. Test charges go only to development stores.
+
+**Development stores on record:**
+* AEO Analyzers Test Store (aeo-analyzers-test-store.myshopify.com), on the per-store test list.
+* Quillfen Snow Goods (quillfen-snow-goods.myshopify.com), on the per-store test list.
+* AEO Review Proof (aeo-review-proof.myshopify.com), created December 30 at 12:28 AM. It is deliberately not on the per-store list. It proves the path a reviewer's store takes, recognised by Shopify's own development store mark.
+
+**Proof, checked against the store records and the server log:**
+* Test Store, 12:23 AM, Change plan to Growth: charge 76224266394. The 2-day trial is correct. The store's first plan began December 24, so the one-trial rule left 2 of the 7 days.
+* Test Store, 12:25 AM, Starter without the trial: charge 76224299162. The record shows Starter, ACTIVE, subscription 76224299162, not in trial, updated 12:25 AM. The Growth charge before it was replaced, as expected.
+* AEO Review Proof, installed 12:32 AM (record 12:32:30 AM).
+* AEO Review Proof, 12:33 AM, Starter without the trial: charge 26216923220. The record shows Starter, ACTIVE, subscription 26216923220, not in trial.
+* AEO Review Proof audit, 12:36 to 12:37 AM: 6 page audits counted, the home page and 5 products. The run without the password at 12:35 AM counted none. Home page 54 (Entity 55, Content density 50, Clarity 50, Structure 60). Products 42, 47, 54, 45, 44.
+* Server log, 12:20 to 12:40 AM: no errors and no refused charge. Every audit call ran on the new deployment.
+
+**Test charges:** all three were test charges. Shopify's approval page said so each time. The store records don't keep the test flag, so the server side rests on the code path. The "For testing on a development store" box and the test flag use the same check. The box appeared on both stores, so the same check marked each charge as a test.
+
+**Where the records differ from your notes:**
+* After the 12:36 AM audit the page count for AEO Review Proof is 6 of 15, not 0. The audit ran the home page and 5 products.
+* The two lines on the install page match the two read-only permissions in the app's settings, read_products and read_content (blog contributors come with read_content). The settings ask for no other permission.
+
+Shopify approval is pending. The hold is back on until Shopify approves, unless a reviewer asks for a change.
