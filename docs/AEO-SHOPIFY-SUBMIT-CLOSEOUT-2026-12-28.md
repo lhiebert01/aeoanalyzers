@@ -263,12 +263,14 @@ Shopify's pages state no character limit for these fields; the form shows its ow
 
 **Screenshot alt text**
 
+Final set, December 29 (files 01-overview, 02-audit, 03-citation-questions, 04-citation-results, 05-product-block, 06-structured-data; the Changes tab picture is not used):
+
 1. Overview tab of AEO Analyzers in the Shopify admin, with what the app does, the plan status and the next step
-2. Audit tab with the page score and its four parts: entity, content density, clarity and structure
-3. Citation check tab with a summary and a table of results for five AI answer engines
-4. One answer opened on the Citation check tab, with its label and the sources the engine cited
-5. Structured data tab with the theme setup card reading On and one block preview open
-6. Changes tab listing each structured data block published or removed, with its date
+2. Audit of a store home page with its score out of 100 and four parts: entity, content density, clarity and structure
+3. Citation check tab with the buyer questions the app asks five AI answer engines
+4. Citation check tab with the table of results for five AI answer engines
+5. Structured data tab with a product block published by the app and its JSON-LD preview
+6. Structured data tab with the theme setup card reading On and the blocks built from the store
 
 **Search terms** (up to five, whole words, one idea each): AI search · structured data · schema markup · answer engine · SEO audit
 
@@ -379,7 +381,29 @@ No step changes. The reviewer still publishes one product block and removes it, 
 
 ## Proof on Quillfen Snow Goods
 
-Pending your run of the steps in chat. I fill this in from the app's change log, the server log and the store's own data once you have done them.
+Done December 29, on your word that the test was finished. All three records agree with what you saw.
+
+* App change log (shopify_changes, quillfen-snow-goods): the-collection-snowboard-liquid, product block, published at 4:42:02 PM, removed at 4:42:33 PM and published again at 5:08:40 PM Central, each approved by the same store staff account. The two published entries carry the product's JSON-LD with its own address; the removal carries none. No other product entry since the fix.
+* Server log: no failed write to Shopify from 3:00 PM to 6:00 PM Central. A refused write is logged under its own tag and none appears.
+* Store's own data: "Published by this app" is not stored by the app. Each time the Structured data tab opens, the server asks Shopify for the app's entries on the shop and shows the label only when the product's entry is there. Your 5:09 PM capture shows that label beside a "Remove from my store" button, read from the store after the second publish. I could not run my own query on the store: the Shopify command-line account is not a staff member on Quillfen.
+
+## Screencast
+
+Recorded and uploaded as an unlisted video: https://youtu.be/5UE-21Recos. 13 minutes 41 seconds, narrated, all five tabs, the product block publishing at 12:38. Paste this link in the screencast field of the submission. Section 4's script and shot list stay as they are.
+
+## Reviewer instructions after today's fixes
+
+Section 5 is correct word for word. Every button and label it names is unchanged in the app: "For testing on a development store", "Start Starter now, without the trial", the approval box and Publish, "One-time setup: allow AEO Analyzers to show on your storefront", "Open my theme and turn it on" and "AEO structured data". Publishing a product block now works, and the card reads On once that published block is found on the product page.
+
+## Demo store blocks
+
+A reviewer does not need either block left published on Quillfen. Reviewers install on their own development store and publish there (section 5, step 5), and with the password they see only Quillfen's storefront, which keeps the theme's own structured data. Removing both matches your decision 2. One effect: with nothing published, Quillfen's setup card shows the note that it can tell once a block is published, instead of On. Publish any block again if you need On for a later recording.
+
+## Audit row with a score and no Why text (after launch, item 21)
+
+The Why text and the score come from two different places. The score is one of the four fixed parts; the Why text comes from the model's own criteria, which have free names, and each criterion goes under the first part its name matches. On the 4:35 PM home page run the model named a criterion "Content Structure & Clarity". Clarity is checked before Structure, so the note went under Clarity and Structure was left empty. Of the 33 Shopify audits on record, 19 have at least one such empty row (17 Clarity, 2 Structure). The 5:20 PM home page run had all four filled. The same table is on aeoanalyzers.com.
+
+Proposed fix: when a criterion's name names two parts, its note goes under each, and a part still left empty shows "No separate note for this part in this run." About 10 lines and a test, in the shared code. Do it after launch? Default: yes.
 
 ## Audit allowance reset on Quillfen, for the screencast retake
 
