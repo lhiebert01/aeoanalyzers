@@ -27,7 +27,7 @@
     },
     {
       "source": "/shopify",
-      "destination": "/shopify.html"
+      "destination": "/api/shopify-app"
     },
     {
       "source": "/((?!assets/).*)",

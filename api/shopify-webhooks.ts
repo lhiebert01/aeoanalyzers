@@ -25,7 +25,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const raw = await rawBody(req);
   const hmac = req.headers['x-shopify-hmac-sha256'] as string | undefined;
-  if (!verifyWebhookHmac(raw, hmac)) return res.status(401).json({ error: 'invalid hmac' });
+  if (!verifyWebhookHmac(raw, hmac)) {
+    console.log(`[shopify-webhooks] ${String(req.headers['x-shopify-topic'] || '-')}: invalid HMAC, 401`);
+    return res.status(401).json({ error: 'invalid hmac' });
+  }
 
   const topic = String(req.headers['x-shopify-topic'] || '');
   const shop = String(req.headers['x-shopify-shop-domain'] || '');
